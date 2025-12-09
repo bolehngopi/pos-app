@@ -1,130 +1,112 @@
 import { AppContent } from '@/components/app-content';
-import AppHeaderLayout from '@/layouts/app/app-header-layout';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
-    Coffee,
+    Card,
+    CardContent,
+    CardDescription,
+    CardTitle,
+} from '@/components/ui/card';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Separator } from '@/components/ui/separator';
+import type { Category, Modifier, Product, SharedData, Variant } from '@/types';
+import { usePage } from '@inertiajs/react';
+import {
     CreditCard,
     Minus,
     Plus,
     Search,
     ShoppingCart,
     Trash2,
-    Utensils,
-    X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
-// --- MOCK DATA ---
-const CATEGORIES = [
-    { id: 'all', name: 'All Items', icon: null },
-    { id: 1, name: 'Coffee', icon: <Coffee size={18} /> },
-    { id: 2, name: 'Food', icon: <Utensils size={18} /> },
-    { id: 3, name: 'Desserts', icon: <ShoppingCart size={18} /> },
-];
+type PosPageProps = SharedData & {
+    categories: Category[];
+    products: Product[];
+};
 
-const PRODUCTS = [
-    {
-        id: 1,
-        category_id: 1,
-        name: 'Caramel Macchiato',
-        base_price: 4.5,
-        image: 'https://images.unsplash.com/photo-1485808191679-5f8c7c8606af?auto=format&fit=crop&w=400&q=80',
-        variants: [
-            { id: 'v1', name: 'Small', price: 0 },
-            { id: 'v2', name: 'Medium', price: 0.5 },
-            { id: 'v3', name: 'Large', price: 1.0 },
-        ],
-        modifiers: [
-            { id: 'm1', name: 'Extra Shot', price: 1.5 },
-            { id: 'm2', name: 'Oat Milk', price: 0.75 },
-            { id: 'm3', name: 'Vanilla Syrup', price: 0.5 },
-        ],
-    },
-    {
-        id: 2,
-        category_id: 1,
-        name: 'Iced Americano',
-        base_price: 3.25,
-        image: 'https://images.unsplash.com/photo-1517701604599-bb29b5c7355c?auto=format&fit=crop&w=400&q=80',
-        variants: [
-            { id: 'v1', name: 'Regular', price: 0 },
-            { id: 'v2', name: 'Large', price: 0.75 },
-        ],
-        modifiers: [{ id: 'm1', name: 'Extra Shot', price: 1.5 }],
-    },
-    {
-        id: 3,
-        category_id: 2,
-        name: 'Avocado Toast',
-        base_price: 8.5,
-        image: 'https://images.unsplash.com/photo-1588137372308-15f75323a4dd?auto=format&fit=crop&w=400&q=80',
-        variants: [],
-        modifiers: [
-            { id: 'm4', name: 'Add Egg', price: 1.5 },
-            { id: 'm5', name: 'Bacon Bits', price: 2.0 },
-        ],
-    },
-    {
-        id: 4,
-        category_id: 2,
-        name: 'Club Sandwich',
-        base_price: 10.0,
-        image: 'https://images.unsplash.com/photo-1528735602780-2552fd46c7af?auto=format&fit=crop&w=400&q=80',
-        variants: [],
-        modifiers: [],
-    },
-    {
-        id: 5,
-        category_id: 3,
-        name: 'Cheesecake',
-        base_price: 5.5,
-        image: 'https://images.unsplash.com/photo-1524351199678-941a58a3dfcd?auto=format&fit=crop&w=400&q=80',
-        variants: [],
-        modifiers: [],
-    },
-];
+type CartItem = {
+    cartItemId: string;
+    productId: number;
+    name: string;
+    image?: string | null;
+    variant?: Variant | null;
+    modifiers: Modifier[];
+    unitPrice: number;
+    qty: number;
+};
+
+const FALLBACK_IMAGE =
+    'https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=800&q=80';
 
 const PosInterface = () => {
-    const [cart, setCart] = useState([]);
-    const [activeCategory, setActiveCategory] = useState('all');
+    const { props } = usePage<PosPageProps>();
+    const categories = props.categories ?? [];
+    const products = props.products ?? [];
+
+    const [cart, setCart] = useState<CartItem[]>([]);
+    const [activeCategory, setActiveCategory] = useState<number | 'all'>('all');
     const [searchQuery, setSearchQuery] = useState('');
 
-    // Modal State
-    const [selectedProduct, setSelectedProduct] = useState(null);
-    const [selectedVariant, setSelectedVariant] = useState(null);
-    const [selectedModifiers, setSelectedModifiers] = useState([]);
+    const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+    const [selectedVariant, setSelectedVariant] = useState<Variant | null>(null);
+    const [selectedModifiers, setSelectedModifiers] = useState<Modifier[]>([]);
 
-    // --- LOGIC ---
-    const handleProductClick = (product) => {
-        if (
-            (!product.variants || product.variants.length === 0) &&
-            (!product.modifiers || product.modifiers.length === 0)
-        ) {
-            addToCart(product, null, []);
-        } else {
-            setSelectedProduct(product);
-            setSelectedVariant(
-                product.variants && product.variants.length > 0
-                    ? product.variants[0]
-                    : null,
-            );
-            setSelectedModifiers([]);
+    const toNumber = (value?: number | string | null) => {
+        if (typeof value === 'string') {
+            const parsed = parseFloat(value);
+            return Number.isNaN(parsed) ? 0 : parsed;
         }
+
+        return value ?? 0;
     };
 
-    const addToCart = (product, variant, modifiers) => {
-        let finalPrice = product.base_price;
-        if (variant) finalPrice += variant.price;
-        modifiers.forEach((mod) => (finalPrice += mod.price));
+    const getImage = (image?: string | null, seed?: string | number) =>
+        image ?? `${FALLBACK_IMAGE}&sig=${seed ?? 'pos'}`;
+
+    const formatCurrency = (value: number) => `$${value.toFixed(2)}`;
+
+    const handleProductClick = (product: Product) => {
+        if (!product.variants?.length && !product.modifiers?.length) {
+            addToCart(product, null, []);
+            return;
+        }
+
+        setSelectedProduct(product);
+        setSelectedVariant(product.variants?.[0] ?? null);
+        setSelectedModifiers([]);
+    };
+
+    const addToCart = (
+        product: Product,
+        variant: Variant | null,
+        modifiers: Modifier[],
+    ) => {
+        const basePrice = toNumber(product.price);
+        const variantPrice = toNumber(variant?.price);
+        const modifiersPrice = modifiers.reduce(
+            (total, modifier) => total + toNumber(modifier.price),
+            0,
+        );
+
+        const finalPrice = basePrice + variantPrice + modifiersPrice;
 
         const cartItemId = `${product.id}-${variant ? variant.id : 'base'}-${modifiers
             .map((m) => m.id)
             .sort()
-            .join('')}`;
+            .join('-')}`;
 
         setCart((prev) => {
-            const existing = prev.find(
-                (item) => item.cartItemId === cartItemId,
-            );
+            const existing = prev.find((item) => item.cartItemId === cartItemId);
             if (existing) {
                 return prev.map((item) =>
                     item.cartItemId === cartItemId
@@ -132,11 +114,14 @@ const PosInterface = () => {
                         : item,
                 );
             }
+
             return [
                 ...prev,
                 {
-                    ...product,
                     cartItemId,
+                    productId: product.id,
+                    name: product.name,
+                    image: product.image ?? null,
                     variant,
                     modifiers,
                     unitPrice: finalPrice,
@@ -154,409 +139,427 @@ const PosInterface = () => {
         setSelectedModifiers([]);
     };
 
-    const toggleModifier = (modifier) => {
-        if (selectedModifiers.find((m) => m.id === modifier.id)) {
-            setSelectedModifiers((prev) =>
-                prev.filter((m) => m.id !== modifier.id),
-            );
-        } else {
-            setSelectedModifiers((prev) => [...prev, modifier]);
-        }
+    const toggleModifier = (modifier: Modifier) => {
+        setSelectedModifiers((prev) => {
+            const exists = prev.some((m) => m.id === modifier.id);
+            if (exists) {
+                return prev.filter((m) => m.id !== modifier.id);
+            }
+
+            return [...prev, modifier];
+        });
     };
 
-    const updateQty = (cartItemId, delta) => {
+    const updateQty = (cartItemId: string, delta: number) => {
         setCart((prev) =>
-            prev.map((item) => {
-                if (item.cartItemId === cartItemId) {
-                    return { ...item, qty: Math.max(1, item.qty + delta) };
-                }
-                return item;
-            }),
+            prev.map((item) =>
+                item.cartItemId === cartItemId
+                    ? { ...item, qty: Math.max(1, item.qty + delta) }
+                    : item,
+            ),
         );
     };
 
-    const removeFromCart = (cartItemId) => {
-        setCart((prev) =>
-            prev.filter((item) => item.cartItemId !== cartItemId),
-        );
+    const removeFromCart = (cartItemId: string) => {
+        setCart((prev) => prev.filter((item) => item.cartItemId !== cartItemId));
     };
+
+    const categorySummaries = useMemo(() => {
+        const counts = products.reduce<Record<number, number>>((acc, product) => {
+            acc[product.category_id] = (acc[product.category_id] ?? 0) + 1;
+            return acc;
+        }, {});
+
+        return categories.map((category) => ({
+            ...category,
+            count: counts[category.id] ?? 0,
+        }));
+    }, [categories, products]);
 
     const filteredProducts = useMemo(() => {
-        return PRODUCTS.filter((p) => {
+        const query = searchQuery.trim().toLowerCase();
+
+        return products.filter((product) => {
             const matchesCategory =
-                activeCategory === 'all' || p.category_id === activeCategory;
-            const matchesSearch = p.name
-                .toLowerCase()
-                .includes(searchQuery.toLowerCase());
+                activeCategory === 'all' || product.category_id === activeCategory;
+            const matchesSearch = query.length
+                ? product.name.toLowerCase().includes(query)
+                : true;
+
             return matchesCategory && matchesSearch;
         });
-    }, [activeCategory, searchQuery]);
+    }, [products, activeCategory, searchQuery]);
 
-    const cartTotal = cart.reduce(
-        (sum, item) => sum + item.unitPrice * item.qty,
-        0,
+    const cartTotal = useMemo(
+        () => cart.reduce((sum, item) => sum + item.unitPrice * item.qty, 0),
+        [cart],
     );
+
     const tax = cartTotal * 0.1;
 
-    return (
-        // MAIN CONTAINER: Uses dark:bg-gray-900 for dark mode background
-        <AppContent className='flex h-dvh'>
-            {/* LEFT SECTION: MENU & PRODUCTS */}
-            <div className="relative flex h-full flex-1 flex-col">
-                {/* Header */}
-                <div className="z-10 border-b border-transparent bg-white p-6 shadow-sm transition-colors dark:border-gray-700 dark:bg-gray-800">
-                    <div className="mb-6 flex items-center justify-between">
-                        <h1 className="text-2xl font-bold">Cafe POS</h1>
+    const modalTotal = useMemo(() => {
+        if (!selectedProduct) {
+            return 0;
+        }
 
-                        <div className="flex items-center gap-4">
+        const base = toNumber(selectedProduct.price);
+        const variantPrice = toNumber(selectedVariant?.price);
+        const modifiersTotal = selectedModifiers.reduce(
+            (sum, modifier) => sum + toNumber(modifier.price),
+            0,
+        );
+
+        return base + variantPrice + modifiersTotal;
+    }, [selectedProduct, selectedVariant, selectedModifiers]);
+
+    return (
+        <AppContent className="flex h-dvh bg-background grid-cols-8 gap-4 lg:grid">
+            {/* LEFT SECTION: MENU & PRODUCTS */}
+            <div className="lg:col-span-6 ">
+                <div className="border-b p-6 shadow-sm backdrop-blur-sm transition-colors border-slate-700">
+                    <div className="mb-6 flex flex-wrap items-center gap-4">
+                        <div>
+                            <h1 className="text-2xl font-bold">
+                                Counter - Today
+                            </h1>
+                        </div>
+                        <div className="ml-auto w-full max-w-md">
                             <div className="relative">
                                 <Search
-                                    className="absolute top-1/2 left-3 -translate-y-1/2 transform text-gray-400"
-                                    size={20}
+                                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 transform text-muted-foreground"
+                                    size={18}
                                 />
-                                <input
+                                <Input
                                     type="text"
-                                    placeholder="Search menu..."
-                                    className="w-64 rounded-full border border-gray-200 bg-white py-2 pr-4 pl-10 transition-colors focus:ring-2 focus:ring-blue-500 focus:outline-none dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400"
+                                    placeholder="Search menu or scan SKU"
+                                    className="pl-10"
                                     value={searchQuery}
-                                    onChange={(e) =>
-                                        setSearchQuery(e.target.value)
-                                    }
+                                    onChange={(event) => setSearchQuery(event.target.value)}
                                 />
                             </div>
                         </div>
                     </div>
 
-                    {/* Categories */}
                     <div className="scrollbar-hide flex gap-3 overflow-x-auto pb-2">
-                        {CATEGORIES.map((cat) => (
-                            <button
-                                key={cat.id}
-                                onClick={() => setActiveCategory(cat.id)}
-                                className={`flex items-center gap-2 rounded-xl px-6 py-3 font-medium whitespace-nowrap transition-all ${
-                                    activeCategory === cat.id
-                                        ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30'
-                                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600'
-                                }`}
-                            >
-                                {cat.icon}
-                                {cat.name}
-                            </button>
-                        ))}
+                        <Button
+                            type="button"
+                            variant={activeCategory === 'all' ? 'default' : 'outline'}
+                            className={`flex min-w-[150px] flex-col items-start gap-1 rounded-2xl px-4 py-4 text-left ${
+                                activeCategory === 'all' ? 'shadow-md shadow-blue-500/30' : ''
+                            }`}
+                            onClick={() => setActiveCategory('all')}
+                        >
+                            <span className="text-sm font-semibold">All items</span>
+                            <span className="text-xs text-muted-foreground">
+                                {products.length} choices
+                            </span>
+                        </Button>
+
+                        {categorySummaries.map((category) => {
+                            const isActive = activeCategory === category.id;
+                            return (
+                                <Button
+                                    type="button"
+                                    key={category.id}
+                                    variant={isActive ? 'default' : 'outline'}
+                                    className={`flex min-w-[150px] flex-col items-start gap-1 rounded-2xl px-4 py-4 text-left ${
+                                        isActive ? 'shadow-md shadow-blue-500/30' : ''
+                                    }`}
+                                    onClick={() => setActiveCategory(category.id)}
+                                >
+                                    <span className="text-sm font-semibold">{category.name}</span>
+                                    <span className="text-xs text-muted-foreground">
+                                        {category.count} {category.count === 1 ? 'item' : 'items'}
+                                    </span>
+                                </Button>
+                            );
+                        })}
                     </div>
                 </div>
 
-                {/* Product Grid */}
-                <div className="flex-1 overflow-y-auto p-6">
-                    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                        {filteredProducts.map((product) => (
-                            <div
-                                key={product.id}
-                                onClick={() => handleProductClick(product)}
-                                className="group cursor-pointer overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm transition-all hover:shadow-md dark:border-gray-700 dark:bg-gray-800"
-                            >
-                                <div className="relative h-40 overflow-hidden">
-                                    <img
-                                        src={product.image}
-                                        alt={product.name}
-                                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                                    />
-                                    {(product.variants?.length > 0 ||
-                                        product.modifiers?.length > 0) && (
-                                        <div className="absolute right-2 bottom-2 rounded-md bg-black/60 px-2 py-1 text-xs text-white backdrop-blur-sm">
-                                            Customizable
-                                        </div>
-                                    )}
-                                </div>
-                                <div className="p-4">
-                                    <h3 className="mb-1 text-lg font-bold text-gray-800 dark:text-white">
-                                        {product.name}
-                                    </h3>
-                                    <div className="flex items-center justify-between">
-                                        <span className="text-lg font-bold text-blue-500">
-                                            ${product.base_price.toFixed(2)}
-                                        </span>
-                                        <button className="rounded-full bg-blue-50 p-2 text-blue-600 hover:bg-blue-100 dark:bg-blue-500/20 dark:text-blue-400 dark:hover:bg-blue-500/30">
-                                            <Plus size={16} />
-                                        </button>
+                <div className="flex-1 space-y-20 overflow-auto p-6">
+                    {filteredProducts.length === 0 ? (
+                        <div className="flex h-full flex-col items-center justify-center rounded-2xl border border-dashed p-10 text-center text-slate-500 border-slate-700">
+                            <Search size={40} className="mb-4 opacity-60" />
+                            <p className="text-lg font-semibold">We couldn't find anything</p>
+                            <p className="text-sm">Try another keyword or reset the filters.</p>
+                        </div>
+                    ) : (
+                        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                            {filteredProducts.map((product) => (
+                                <Card
+                                    key={product.id}
+                                    onClick={() => handleProductClick(product)}
+                                    className="group cursor-pointer overflow-hidden border transition-all hover:-translate-y-1 hover:shadow-xl border-slate-800"
+                                >
+                                    <div className="relative h-40 overflow-hidden">
+                                        <img
+                                            src={getImage(product.image, product.id)}
+                                            alt={product.name}
+                                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                                        />
+                                        {(product.variants?.length || product.modifiers?.length) && (
+                                            <Badge
+                                                variant="secondary"
+                                                className="absolute right-3 top-3 bg-slate-900/80 text-white hover:bg-slate-900"
+                                            >
+                                                Customizable
+                                            </Badge>
+                                        )}
                                     </div>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
+                                    <CardContent className="space-y-3 p-4">
+                                        <CardDescription className="text-[10px] font-semibold uppercase tracking-[0.35em] text-slate-400">
+                                            {product.category?.name ?? 'Uncategorized'}
+                                        </CardDescription>
+                                        <CardTitle className="text-lg">
+                                            {product.name}
+                                        </CardTitle>
+                                        <div className="flex items-center justify-between">
+                                            <span className="text-lg font-bold text-blue-500">
+                                                {formatCurrency(toNumber(product.price))}
+                                            </span>
+                                            <Button
+                                                type="button"
+                                                size="icon"
+                                                variant="secondary"
+                                                className="rounded-full"
+                                                onClick={(event) => {
+                                                    event.stopPropagation();
+                                                    handleProductClick(product);
+                                                }}
+                                            >
+                                                <Plus size={18} />
+                                                <span className="sr-only">Add {product.name}</span>
+                                            </Button>
+                                        </div>
+                                    </CardContent>
+                                </Card>
+                            ))}
+                        </div>
+                    )}
                 </div>
             </div>
 
             {/* RIGHT SECTION: CART */}
-            <div className="flex h-full w-96 flex-col border-l border-gray-200 bg-white shadow-2xl transition-colors dark:border-gray-700 dark:bg-gray-800">
-                <div className="border-b border-gray-100 p-6 dark:border-gray-700">
+            <div className="flex h-full w-full max-w-md flex-col lg:col-span-2 lg:flex border-l shadow-2xl transition-colors border-slate-800">
+                <div className="border-b p-6 border-slate-800">
+                    <p className="text-xs uppercase tracking-[0.3em] text-slate-400">Ticket</p>
                     <h2 className="text-xl font-bold">Current Order</h2>
-                    <p className="text-sm text-gray-500 dark:text-gray-400">
-                        Order #2040
-                    </p>
                 </div>
 
-                {/* Cart Items */}
                 <div className="flex-1 space-y-3 overflow-y-auto p-4">
                     {cart.length === 0 ? (
-                        <div className="flex h-full flex-col items-center justify-center text-gray-400 opacity-60">
-                            <ShoppingCart size={48} className="mb-4" />
-                            <p>No items added yet</p>
-                        </div>
+                        <Card className="items-center justify-center border-dashed text-center text-slate-400 border-slate-800">
+                            <CardContent className="flex flex-col items-center gap-2 p-8">
+                                <ShoppingCart size={48} className="opacity-80" />
+                                <CardTitle className="text-base text-slate-600 dark:text-slate-200">
+                                    No items added yet
+                                </CardTitle>
+                                <CardDescription>Start tapping items to build the order.</CardDescription>
+                            </CardContent>
+                        </Card>
                     ) : (
                         cart.map((item) => (
-                            <div
+                            <Card
                                 key={item.cartItemId}
-                                className="flex gap-3 rounded-xl border border-transparent bg-gray-50 p-3 dark:border-gray-700 dark:bg-gray-700/50"
+                                className="flex-row items-center gap-3 rounded-2xl border  bg-slate-50/80 p-3 border-slate-800"
                             >
-                                {/* Image */}
-                                <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg">
+                                <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl">
                                     <img
-                                        src={item.image}
+                                        src={getImage(item.image, item.productId)}
                                         alt={item.name}
                                         className="h-full w-full object-cover"
                                     />
                                 </div>
-
-                                {/* Details */}
                                 <div className="min-w-0 flex-1">
                                     <div className="flex items-start justify-between">
-                                        <h4 className="truncate pr-2 font-semibold text-gray-800 dark:text-white">
+                                        <CardTitle className="truncate pr-2 text-base font-semibold">
                                             {item.name}
-                                        </h4>
+                                        </CardTitle>
                                         <span className="text-sm font-bold text-blue-500">
-                                            $
-                                            {(
-                                                item.unitPrice * item.qty
-                                            ).toFixed(2)}
+                                            {formatCurrency(item.unitPrice * item.qty)}
                                         </span>
                                     </div>
-
-                                    <div className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                                        {item.variant && (
-                                            <span className="block">
-                                                • {item.variant.name}
+                                    <div className="mt-1 text-xs text-slate-500 dark:text-slate-300">
+                                        {item.variant && <span className="block">• {item.variant.name}</span>}
+                                        {item.modifiers.map((modifier) => (
+                                            <span key={modifier.id} className="block">
+                                                • + {modifier.name}
                                             </span>
-                                        )}
-                                        {item.modifiers &&
-                                            item.modifiers.map((m) => (
-                                                <span
-                                                    key={m.id}
-                                                    className="block"
-                                                >
-                                                    • + {m.name}
-                                                </span>
-                                            ))}
+                                        ))}
                                     </div>
                                 </div>
-
-                                {/* Controls */}
-                                <div className="ml-2 flex flex-col items-end justify-between">
-                                    <button
-                                        onClick={() =>
-                                            removeFromCart(item.cartItemId)
-                                        }
-                                        className="p-1 text-red-400 transition-colors hover:text-red-500"
+                                <div className="ml-2 flex flex-col items-end justify-between gap-2">
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        className="text-destructive hover:text-destructive"
+                                        onClick={() => removeFromCart(item.cartItemId)}
                                     >
                                         <Trash2 size={14} />
-                                    </button>
-                                    <div className="flex items-center gap-2 rounded-lg bg-white px-2 py-1 shadow-sm dark:bg-gray-800 dark:shadow-none">
-                                        <button
-                                            onClick={() =>
-                                                updateQty(item.cartItemId, -1)
-                                            }
-                                            className="text-gray-400 hover:text-blue-500"
+                                        <span className="sr-only">Remove {item.name}</span>
+                                    </Button>
+                                    <div className="flex items-center gap-2 rounded-full bg-white px-2 py-1 text-slate-700 shadow-sm dark:bg-slate-900 dark:text-slate-50">
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon"
+                                            className="size-7 text-slate-400 hover:text-blue-500"
+                                            onClick={() => updateQty(item.cartItemId, -1)}
                                         >
                                             <Minus size={12} />
-                                        </button>
-                                        <span className="w-3 text-center text-xs font-medium text-gray-800 dark:text-white">
+                                            <span className="sr-only">Decrease {item.name}</span>
+                                        </Button>
+                                        <span className="w-5 text-center text-xs font-semibold">
                                             {item.qty}
                                         </span>
-                                        <button
-                                            onClick={() =>
-                                                updateQty(item.cartItemId, 1)
-                                            }
-                                            className="text-gray-400 hover:text-blue-500"
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon"
+                                            className="size-7 text-slate-400 hover:text-blue-500"
+                                            onClick={() => updateQty(item.cartItemId, 1)}
                                         >
                                             <Plus size={12} />
-                                        </button>
+                                            <span className="sr-only">Increase {item.name}</span>
+                                        </Button>
                                     </div>
                                 </div>
-                            </div>
+                            </Card>
                         ))
                     )}
                 </div>
 
-                {/* Totals & Checkout */}
-                <div className="border-t border-gray-200 bg-gray-50 p-6 dark:border-gray-700 dark:bg-gray-800">
-                    <div className="mb-4 space-y-2 text-sm">
-                        <div className="flex justify-between text-gray-600 dark:text-gray-400">
+                <div className="border-t p-6 text-sm border-slate-800">
+                    <div className="space-y-3">
+                        <div className="flex justify-between">
                             <span>Subtotal</span>
-                            <span>${cartTotal.toFixed(2)}</span>
+                            <span>{formatCurrency(cartTotal)}</span>
                         </div>
-                        <div className="flex justify-between text-gray-600 dark:text-gray-400">
+                        <div className="flex justify-between">
                             <span>Tax (10%)</span>
-                            <span>${tax.toFixed(2)}</span>
+                            <span>{formatCurrency(tax)}</span>
                         </div>
-                        <div className="flex justify-between border-t border-gray-200 pt-4 text-xl font-bold text-gray-800 dark:border-gray-700 dark:text-white">
+                        <Separator className="border-slate-800" />
+                        <div className="flex justify-between text-lg font-bold">
                             <span>Total</span>
-                            <span>${(cartTotal + tax).toFixed(2)}</span>
+                            <span>{formatCurrency(cartTotal + tax)}</span>
                         </div>
                     </div>
 
-                    <button
+                    <Button
+                        type="button"
+                        size="lg"
                         disabled={cart.length === 0}
-                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-4 font-bold text-white shadow-lg shadow-blue-500/30 transition-all hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                        className="mt-4 w-full gap-2"
                         onClick={() =>
-                            alert(
-                                `Processing payment for $${(cartTotal + tax).toFixed(2)}`,
-                            )
+                            alert(`Processing payment for ${formatCurrency(cartTotal + tax)}`)
                         }
                     >
                         <CreditCard size={20} />
-                        Charge ${(cartTotal + tax).toFixed(2)}
-                    </button>
+                        Charge {formatCurrency(cartTotal + tax)}
+                    </Button>
                 </div>
             </div>
 
-            {/* MODAL OVERLAY */}
-            {selectedProduct && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-                    <div className="flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-2xl bg-white text-gray-800 shadow-2xl dark:bg-gray-800 dark:text-white">
-                        {/* Modal Header */}
-                        <div className="relative h-48 shrink-0">
+            <Dialog
+                open={Boolean(selectedProduct)}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        closeModal();
+                    }
+                }}
+            >
+                {selectedProduct && (
+                    <DialogContent className="max-h-[90vh] w-full max-w-lg overflow-hidden border-0 p-0">
+                        <div className="relative h-56">
                             <img
-                                src={selectedProduct.image}
+                                src={getImage(selectedProduct.image, selectedProduct.id)}
                                 alt={selectedProduct.name}
                                 className="h-full w-full object-cover"
                             />
-                            <button
-                                onClick={closeModal}
-                                className="absolute top-4 right-4 rounded-full bg-black/50 p-2 text-white backdrop-blur-md transition-colors hover:bg-black/70"
-                            >
-                                <X size={20} />
-                            </button>
-                            <div className="absolute right-0 bottom-0 left-0 bg-gradient-to-t from-black/80 to-transparent p-4 pt-12">
-                                <h2 className="text-2xl font-bold text-white">
-                                    {selectedProduct.name}
-                                </h2>
-                                <p className="text-gray-200">
-                                    ${selectedProduct.base_price.toFixed(2)}{' '}
-                                    base price
-                                </p>
+                            <div className="absolute inset-x-0 bottom-0 bg-gradient-from-black/80 to-transparent p-5">
+                                <DialogHeader className="text-left text-white">
+                                    <p className="text-xs uppercase tracking-[0.3em] text-white/70">
+                                        {selectedProduct.category?.name ?? 'Menu Item'}
+                                    </p>
+                                    <DialogTitle className="text-2xl text-white">
+                                        {selectedProduct.name}
+                                    </DialogTitle>
+                                    <DialogDescription className="text-white/80">
+                                        Base price {formatCurrency(toNumber(selectedProduct.price))}
+                                    </DialogDescription>
+                                </DialogHeader>
                             </div>
                         </div>
 
-                        {/* Modal Content */}
-                        <div className="custom-scrollbar overflow-y-auto p-6">
-                            {/* VARIANTS (Single Select) */}
-                            {selectedProduct.variants &&
-                                selectedProduct.variants.length > 0 && (
-                                    <div className="mb-6">
-                                        <h3 className="mb-3 text-sm font-bold tracking-wider text-gray-500 uppercase dark:text-gray-400">
-                                            Size
-                                        </h3>
-                                        <div className="grid grid-cols-3 gap-3">
-                                            {selectedProduct.variants.map(
-                                                (variant) => (
-                                                    <button
-                                                        key={variant.id}
-                                                        onClick={() =>
-                                                            setSelectedVariant(
-                                                                variant,
-                                                            )
-                                                        }
-                                                        className={`rounded-xl border-2 px-2 py-3 text-sm font-semibold transition-all ${
-                                                            selectedVariant?.id ===
-                                                            variant.id
-                                                                ? 'border-blue-500 bg-blue-500/10 text-blue-500'
-                                                                : 'border-gray-200 hover:border-gray-300 dark:border-gray-700 dark:bg-gray-700/50 dark:hover:border-gray-500'
-                                                        }`}
-                                                    >
-                                                        {variant.name}
-                                                        <div className="mt-1 text-xs opacity-70">
-                                                            {variant.price > 0
-                                                                ? `+$${variant.price.toFixed(2)}`
-                                                                : 'Standard'}
-                                                        </div>
-                                                    </button>
-                                                ),
-                                            )}
-                                        </div>
+                        <div className="custom-scrollbar flex-1 space-y-6 overflow-y-auto p-6">
+                            {selectedProduct.variants?.length ? (
+                                <div>
+                                    <p className="mb-3 text-xs font-semibold uppercase tracking-[0.35em] text-slate-500 dark:text-slate-400">
+                                        Size
+                                    </p>
+                                    <div className="grid grid-cols-2 gap-3">
+                                        {selectedProduct.variants.map((variant) => {
+                                            const isSelected = selectedVariant?.id === variant.id;
+                                            return (
+                                                <Button
+                                                    key={variant.id}
+                                                    type="button"
+                                                    variant={isSelected ? 'default' : 'outline'}
+                                                    className={`flex flex-col items-start rounded-2xl border-2 px-4 py-3 text-left text-sm font-semibold ${
+                                                        isSelected ? 'border-blue-500' : 'border-slate-700'
+                                                    }`}
+                                                    onClick={() => setSelectedVariant(variant)}
+                                                >
+                                                    <span>{variant.name}</span>
+                                                    <span className="mt-1 text-xs font-normal text-muted-foreground">
+                                                        {toNumber(variant.price) > 0
+                                                            ? `+${formatCurrency(toNumber(variant.price))}`
+                                                            : 'Included'}
+                                                    </span>
+                                                </Button>
+                                            );
+                                        })}
                                     </div>
-                                )}
+                                </div>
+                            ) : null}
 
-                            {/* MODIFIERS (Multi Select) */}
-                            {selectedProduct.modifiers &&
-                                selectedProduct.modifiers.length > 0 && (
-                                    <div className="mb-2">
-                                        <h3 className="mb-3 text-sm font-bold tracking-wider text-gray-500 uppercase dark:text-gray-400">
-                                            Extras
-                                        </h3>
-                                        <div className="space-y-2">
-                                            {selectedProduct.modifiers.map(
-                                                (mod) => {
-                                                    const isSelected =
-                                                        selectedModifiers.some(
-                                                            (m) =>
-                                                                m.id === mod.id,
-                                                        );
-                                                    return (
-                                                        <div
-                                                            key={mod.id}
-                                                            onClick={() =>
-                                                                toggleModifier(
-                                                                    mod,
-                                                                )
-                                                            }
-                                                            className={`flex cursor-pointer items-center justify-between rounded-xl border p-3 transition-all ${
-                                                                isSelected
-                                                                    ? 'border-blue-500 bg-blue-500/5'
-                                                                    : 'border-gray-100 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-700'
-                                                            }`}
-                                                        >
-                                                            <div className="flex items-center gap-3">
-                                                                <div
-                                                                    className={`flex h-5 w-5 items-center justify-center rounded border transition-colors ${
-                                                                        isSelected
-                                                                            ? 'border-blue-500 bg-blue-500'
-                                                                            : 'border-gray-300 dark:border-gray-600'
-                                                                    }`}
-                                                                >
-                                                                    {isSelected && (
-                                                                        <div className="h-2 w-2 rounded-full bg-white" />
-                                                                    )}
-                                                                </div>
-                                                                <span
-                                                                    className={
-                                                                        isSelected
-                                                                            ? 'font-semibold text-blue-500'
-                                                                            : ''
-                                                                    }
-                                                                >
-                                                                    {mod.name}
-                                                                </span>
-                                                            </div>
-                                                            <span
-                                                                className={`text-sm ${isSelected ? 'font-bold text-blue-500' : 'text-gray-500 dark:text-gray-400'}`}
-                                                            >
-                                                                +$
-                                                                {mod.price.toFixed(
-                                                                    2,
-                                                                )}
-                                                            </span>
-                                                        </div>
-                                                    );
-                                                },
-                                            )}
-                                        </div>
+                            {selectedProduct.modifiers?.length ? (
+                                <div>
+                                    <p className="mb-3 text-xs font-semibold uppercase tracking-[0.35em] text-slate-500 dark:text-slate-400">
+                                        Extras
+                                    </p>
+                                    <div className="space-y-2">
+                                        {selectedProduct.modifiers.map((modifier) => {
+                                            const isSelected = selectedModifiers.some((m) => m.id === modifier.id);
+                                            return (
+                                                <Button
+                                                    key={modifier.id}
+                                                    type="button"
+                                                    variant={isSelected ? 'default' : 'outline'}
+                                                    className={`flex w-full items-center justify-between rounded-2xl border px-4 py-3 text-left text-sm ${
+                                                        isSelected ? 'border-blue-500' : 'border-slate-700'
+                                                    }`}
+                                                    onClick={() => toggleModifier(modifier)}
+                                                >
+                                                    <span>{modifier.name}</span>
+                                                    <span className="text-xs font-semibold text-muted-foreground">
+                                                        +{formatCurrency(toNumber(modifier.price))}
+                                                    </span>
+                                                </Button>
+                                            );
+                                        })}
                                     </div>
-                                )}
+                                </div>
+                            ) : null}
                         </div>
 
-                        {/* Modal Footer */}
-                        <div className="border-t border-gray-100 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
-                            <button
+                        <DialogFooter className="border-t p-5 border-slate-800">
+                            <Button
+                                type="button"
+                                className="w-full justify-between rounded-2xl bg-blue-600 text-white shadow-lg shadow-blue-500/30 hover:bg-blue-700"
                                 onClick={() =>
                                     addToCart(
                                         selectedProduct,
@@ -564,25 +567,14 @@ const PosInterface = () => {
                                         selectedModifiers,
                                     )
                                 }
-                                className="flex w-full items-center justify-between rounded-xl bg-blue-600 px-6 py-3 text-lg font-bold text-white shadow-lg shadow-blue-500/25 transition-all hover:bg-blue-700"
                             >
-                                <span>Add to Order</span>
-                                <span>
-                                    $
-                                    {(
-                                        selectedProduct.base_price +
-                                        (selectedVariant?.price || 0) +
-                                        selectedModifiers.reduce(
-                                            (acc, m) => acc + m.price,
-                                            0,
-                                        )
-                                    ).toFixed(2)}
-                                </span>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
+                                <span>Add to order</span>
+                                <span>{formatCurrency(modalTotal)}</span>
+                            </Button>
+                        </DialogFooter>
+                    </DialogContent>
+                )}
+            </Dialog>
         </AppContent>
     );
 };

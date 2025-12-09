@@ -47,20 +47,24 @@ export interface Category {
     name: string;
     slug: string;
     is_active: boolean;
+    description?: string;
     image?: string;
+    image_path?: string;
     created_at: string;
     updated_at: string;
 }
 
 export interface Product {
     id: number;
+    category_id: number;
     category?: Category;
     name: string;
     description?: string;
     price: number;
     is_active: boolean;
     image?: string;
-    stock?: number;
+    image_path?: string;
+    stock_quantity?: number;
     variants?: Variant[];
     modifiers?: Modifier[];
     created_at: string;
@@ -69,7 +73,6 @@ export interface Product {
 
 export interface Variant {
     id: number;
-    product_id: number;
     product?: Product;
     name: string;
     price: number;

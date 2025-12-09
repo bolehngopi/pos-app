@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\PosController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Laravel\Fortify\Features;
@@ -16,8 +17,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     })->name('dashboard');
 });
 
-Route::get('/pos', function () {
-    return Inertia::render('pos');
-})->name('pos.index');
+Route::get('/pos', PosController::class)->name('pos.index');
 
 require __DIR__.'/settings.php';
