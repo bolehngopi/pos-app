@@ -15,7 +15,7 @@ return new class extends Migration
             $table->id();
             $table->string('name');
             $table->text('description')->nullable();
-            $table->decimal('price', 10, 2);
+            $table->decimal('price', 19, 4);
             $table->integer('stock_quantity')->default(0);
             $table->foreignId('category_id')->constrained('categories')->cascadeOnDelete();
             $table->boolean('is_active')->default(true);

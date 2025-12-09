@@ -1,3 +1,4 @@
+import { AppContent } from '@/components/app-content';
 import AppHeaderLayout from '@/layouts/app/app-header-layout';
 import {
     Coffee,
@@ -199,7 +200,7 @@ const PosInterface = () => {
 
     return (
         // MAIN CONTAINER: Uses dark:bg-gray-900 for dark mode background
-        <AppHeaderLayout>
+        <AppContent className='flex h-dvh'>
             {/* LEFT SECTION: MENU & PRODUCTS */}
             <div className="relative flex h-full flex-1 flex-col">
                 {/* Header */}
@@ -582,7 +583,7 @@ const PosInterface = () => {
                     </div>
                 </div>
             )}
-        </AppHeaderLayout>
+        </AppContent>
     );
 };
 

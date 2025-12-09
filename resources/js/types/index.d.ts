@@ -41,3 +41,50 @@ export interface User {
     updated_at: string;
     [key: string]: unknown; // This allows for additional properties...
 }
+
+export interface Category {
+    id: number;
+    name: string;
+    slug: string;
+    is_active: boolean;
+    image?: string;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface Product {
+    id: number;
+    category_id?: number;
+    category?: Category;
+    name: string;
+    description?: string;
+    price: number;
+    is_active: boolean;
+    image?: string;
+    stock?: number;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface Order {
+    id: number;
+    total_amount: number;
+    status: string;
+    items: OrderItem[];
+    cashier_id?: number;
+    cashier?: User;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface OrderItem {
+    id: number;
+    order_id: number;
+    product_id: number;
+    product?: Product;
+    order?: Order;
+    quantity: number;
+    price: number;
+    created_at: string;
+    updated_at: string;
+}
