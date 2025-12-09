@@ -54,7 +54,6 @@ export interface Category {
 
 export interface Product {
     id: number;
-    category_id?: number;
     category?: Category;
     name: string;
     description?: string;
@@ -80,7 +79,6 @@ export interface Variant {
 
 export interface Modifier {
     id: number;
-    product_id: number;
     product?: Product;
     name: string;
     price: number;
@@ -101,8 +99,6 @@ export interface Order {
 
 export interface OrderItem {
     id: number;
-    order_id: number;
-    product_id: number;
     product?: Product;
     order?: Order;
     quantity: number;
