@@ -25,7 +25,7 @@ class Order extends Model
     protected function casts(): array
     {
         return [
-            'total_amount' => 'decimal:4',
+            'total_amount' => 'decimal:2',
         ];
     }
 }

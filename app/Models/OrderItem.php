@@ -26,7 +26,7 @@ class OrderItem extends Model
     protected function casts(): array
     {
         return [
-            'price' => 'decimal:4',
+            'price' => 'decimal:2',
         ];
     }
 }

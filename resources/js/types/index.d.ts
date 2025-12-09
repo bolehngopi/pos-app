@@ -62,6 +62,28 @@ export interface Product {
     is_active: boolean;
     image?: string;
     stock?: number;
+    variants?: Variant[];
+    modifiers?: Modifier[];
+    created_at: string;
+    updated_at: string;
+}
+
+export interface Variant {
+    id: number;
+    product_id: number;
+    product?: Product;
+    name: string;
+    price: number;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface Modifier {
+    id: number;
+    product_id: number;
+    product?: Product;
+    name: string;
+    price: number;
     created_at: string;
     updated_at: string;
 }
