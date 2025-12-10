@@ -51,8 +51,8 @@ const FALLBACK_IMAGE =
 
 const PosInterface = () => {
     const { props } = usePage<PosPageProps>();
-    const categories = props.categories ?? [];
-    const products = props.products ?? [];
+    const categories = useMemo(() => props.categories ?? [], [props.categories]);
+    const products = useMemo(() => props.products ?? [], [props.products]);
 
     const [cart, setCart] = useState<CartItem[]>([]);
     const [activeCategory, setActiveCategory] = useState<number | 'all'>('all');
@@ -224,7 +224,7 @@ const PosInterface = () => {
     }, [selectedProduct, selectedVariant, selectedModifiers]);
 
     return (
-        <AppContent className="flex h-dvh grid-cols-8 gap-4 bg-background lg:grid">
+        <AppContent className="flex grid-cols-8 lg:grid overflow-auto">
             {/* LEFT SECTION: MENU & PRODUCTS */}
             <div className="flex h-dvh flex-col gap-4 lg:col-span-6">
                 <div className="p-6 shadow-sm backdrop-blur-sm transition-colors">
@@ -566,7 +566,7 @@ const PosInterface = () => {
                         <div className="custom-scrollbar flex-1 space-y-6 overflow-y-auto p-6">
                             {selectedProduct.variants?.length ? (
                                 <div>
-                                    <p className="dark mb-3 text-xs font-semibold tracking-[0.35em] text-slate-500 uppercase">
+                                    <p className="mb-3">
                                         Size
                                     </p>
                                     <div className="grid grid-cols-2 gap-3">
@@ -611,7 +611,7 @@ const PosInterface = () => {
 
                             {selectedProduct.modifiers?.length ? (
                                 <div>
-                                    <p className="dark mb-3 text-xs font-semibold tracking-[0.35em] text-slate-500 uppercase">
+                                    <p className="mb-3">
                                         Extras
                                     </p>
                                     <div className="space-y-2">
