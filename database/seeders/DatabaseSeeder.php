@@ -21,6 +21,7 @@ class DatabaseSeeder extends Seeder
             ['email' => 'test@example.com'],
             [
                 'name' => 'Test User',
+                'username' => 'testuser',
                 'password' => 'password',
                 'email_verified_at' => now(),
             ]
@@ -37,7 +38,7 @@ class DatabaseSeeder extends Seeder
                 ->for($user, 'cashier')
                 ->has(
                     OrderItem::factory()
-                        ->state(fn () => [
+                        ->state(fn() => [
                             'product_id' => $product->id,
                             'price' => $product->price,
                         ])
