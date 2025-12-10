@@ -15,8 +15,18 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { RadioGroup } from '@/components/ui/radio-group';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
+import {
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetFooter,
+    SheetHeader,
+    SheetTitle,
+    SheetTrigger,
+} from '@/components/ui/sheet';
 import { formatCurrency } from '@/lib/utils';
 import type { Category, Modifier, Product, SharedData, Variant } from '@/types';
 import { usePage } from '@inertiajs/react';
@@ -51,7 +61,10 @@ const FALLBACK_IMAGE =
 
 const PosInterface = () => {
     const { props } = usePage<PosPageProps>();
-    const categories = useMemo(() => props.categories ?? [], [props.categories]);
+    const categories = useMemo(
+        () => props.categories ?? [],
+        [props.categories],
+    );
     const products = useMemo(() => props.products ?? [], [props.products]);
 
     const [cart, setCart] = useState<CartItem[]>([]);
@@ -65,6 +78,7 @@ const PosInterface = () => {
         null,
     );
     const [selectedModifiers, setSelectedModifiers] = useState<Modifier[]>([]);
+    const [isCartOpen, setIsCartOpen] = useState(false);
 
     const toNumber = (value?: number | string | null) => {
         if (typeof value === 'string') {
@@ -207,6 +221,10 @@ const PosInterface = () => {
     );
 
     const tax = cartTotal * 0.1;
+    const totalItems = useMemo(
+        () => cart.reduce((sum, item) => sum + item.qty, 0),
+        [cart],
+    );
 
     const modalTotal = useMemo(() => {
         if (!selectedProduct) {
@@ -223,16 +241,144 @@ const PosInterface = () => {
         return base + variantPrice + modifiersTotal;
     }, [selectedProduct, selectedVariant, selectedModifiers]);
 
+    const cartIsEmpty = cart.length === 0;
+    const chargeTotal = cartTotal + tax;
+
+    const handleCheckout = () => {
+        if (cartIsEmpty) {
+            return;
+        }
+
+        alert(`Processing payment for ${formatCurrency(chargeTotal)}`);
+        setIsCartOpen(false);
+    };
+
+    const renderCartItems = () =>
+        cartIsEmpty ? (
+            <Card className="items-center justify-center border-dashed text-center">
+                <CardContent className="flex flex-col items-center gap-2 p-8">
+                    <ShoppingCart size={48} className="opacity-80" />
+                    <CardTitle className="text-base text-slate-600 dark:text-slate-200">
+                        No items added yet
+                    </CardTitle>
+                    <CardDescription>
+                        Start tapping items to build the order.
+                    </CardDescription>
+                </CardContent>
+            </Card>
+        ) : (
+            cart.map((item) => (
+                <Card
+                    key={item.cartItemId}
+                    className="flex-row items-center gap-3 rounded-2xl border p-3"
+                >
+                    <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl">
+                        <img
+                            src={getImage(item.image, item.productId)}
+                            alt={item.name}
+                            className="h-full w-full object-cover"
+                        />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between">
+                            <CardTitle className="truncate pr-2 text-base font-semibold">
+                                {item.name}
+                            </CardTitle>
+                            <span className="text-sm font-bold">
+                                {formatCurrency(item.unitPrice * item.qty)}
+                            </span>
+                        </div>
+                        <div className="mt-1 text-xs">
+                            {item.variant && (
+                                <span className="block">• {item.variant.name}</span>
+                            )}
+                            {item.modifiers.map((modifier) => (
+                                <span key={modifier.id} className="block">
+                                    • + {modifier.name}
+                                </span>
+                            ))}
+                        </div>
+                    </div>
+                    <div className="ml-2 flex flex-col items-end justify-between gap-2">
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="text-destructive hover:text-destructive"
+                            onClick={() => removeFromCart(item.cartItemId)}
+                        >
+                            <Trash2 size={14} />
+                            <span className="sr-only">Remove {item.name}</span>
+                        </Button>
+                        <div className="inline-flex overflow-hidden rounded-md border bg-background">
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="size-7"
+                                onClick={() => updateQty(item.cartItemId, -1)}
+                            >
+                                <Minus size={12} />
+                                <span className="sr-only">Decrease {item.name}</span>
+                            </Button>
+                            <span className="flex w-8 items-center justify-center text-sm">
+                                {item.qty}
+                            </span>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="size-7"
+                                onClick={() => updateQty(item.cartItemId, 1)}
+                            >
+                                <Plus size={12} />
+                                <span className="sr-only">Increase {item.name}</span>
+                            </Button>
+                        </div>
+                    </div>
+                </Card>
+            ))
+        );
+
+    const CartSummaryContent = () => (
+        <>
+            <div className="space-y-3 text-sm">
+                <div className="flex justify-between">
+                    <span>Subtotal</span>
+                    <span>{formatCurrency(cartTotal)}</span>
+                </div>
+                <div className="flex justify-between">
+                    <span>Tax (10%)</span>
+                    <span>{formatCurrency(tax)}</span>
+                </div>
+                <Separator />
+                <div className="flex justify-between text-lg font-bold">
+                    <span>Total</span>
+                    <span>{formatCurrency(chargeTotal)}</span>
+                </div>
+            </div>
+
+            <Button
+                type="button"
+                size="lg"
+                disabled={cartIsEmpty}
+                className="mt-4 w-full gap-2"
+                onClick={handleCheckout}
+            >
+                <CreditCard size={20} />
+                Charge {formatCurrency(chargeTotal)}
+            </Button>
+        </>
+    );
+
     return (
-        <AppContent className="flex grid-cols-8 lg:grid overflow-auto">
+        <AppContent className="flex min-h-screen flex-col gap-6 pb-28 lg:grid lg:grid-cols-8 lg:gap-8 lg:overflow-hidden lg:pb-0">
             {/* LEFT SECTION: MENU & PRODUCTS */}
-            <div className="flex h-dvh flex-col gap-4 lg:col-span-6">
+            <div className="flex min-h-screen flex-col gap-4 lg:col-span-6 lg:h-dvh">
                 <div className="p-6 shadow-sm backdrop-blur-sm transition-colors">
                     <div className="mb-6 flex flex-wrap items-center gap-4">
                         <div>
-                            <h1 className="text-2xl font-bold">
-                                Counter
-                            </h1>
+                            <h1 className="text-2xl font-bold">Counter</h1>
                         </div>
                         <div className="ml-auto w-full max-w-md">
                             <div className="relative">
@@ -254,7 +400,7 @@ const PosInterface = () => {
                     </div>
 
                     <ScrollArea className="relative w-full whitespace-nowrap">
-                        <div className="flex w-max space-x-4 p-4">
+                        <RadioGroup className="flex w-max space-x-2 p-4">
                             <Button
                                 type="button"
                                 variant={
@@ -262,7 +408,7 @@ const PosInterface = () => {
                                         ? 'default'
                                         : 'outline'
                                 }
-                                className={`justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium `}
+                                className={`justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap`}
                                 onClick={() => setActiveCategory('all')}
                             >
                                 <span className="text-sm font-semibold">
@@ -282,7 +428,7 @@ const PosInterface = () => {
                                         variant={
                                             isActive ? 'default' : 'outline'
                                         }
-                                        className={`justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium `}
+                                        className={`justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap`}
                                         onClick={() =>
                                             setActiveCategory(category.id)
                                         }
@@ -299,7 +445,7 @@ const PosInterface = () => {
                                     </Button>
                                 );
                             })}
-                        </div>
+                        </RadioGroup>
                         <ScrollBar orientation="horizontal" />
                     </ScrollArea>
                 </div>
@@ -379,151 +525,57 @@ const PosInterface = () => {
                 </div>
 
                 <div className="flex-1 space-y-3 overflow-y-auto p-4">
-                    {cart.length === 0 ? (
-                        <Card className="items-center justify-center border-dashed text-center">
-                            <CardContent className="flex flex-col items-center gap-2 p-8">
-                                <ShoppingCart
-                                    size={48}
-                                    className="opacity-80"
-                                />
-                                <CardTitle className="text-base text-slate-600 dark:text-slate-200">
-                                    No items added yet
-                                </CardTitle>
-                                <CardDescription>
-                                    Start tapping items to build the order.
-                                </CardDescription>
-                            </CardContent>
-                        </Card>
-                    ) : (
-                        cart.map((item) => (
-                            <Card
-                                key={item.cartItemId}
-                                className="flex-row items-center gap-3 rounded-2xl border p-3"
-                            >
-                                <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl">
-                                    <img
-                                        src={getImage(
-                                            item.image,
-                                            item.productId,
-                                        )}
-                                        alt={item.name}
-                                        className="h-full w-full object-cover"
-                                    />
-                                </div>
-                                <div className="min-w-0 flex-1">
-                                    <div className="flex items-start justify-between">
-                                        <CardTitle className="truncate pr-2 text-base font-semibold">
-                                            {item.name}
-                                        </CardTitle>
-                                        <span className="text-sm font-bold">
-                                            {formatCurrency(
-                                                item.unitPrice * item.qty,
-                                            )}
-                                        </span>
-                                    </div>
-                                    <div className="mt-1 text-xs">
-                                        {item.variant && (
-                                            <span className="block">
-                                                • {item.variant.name}
-                                            </span>
-                                        )}
-                                        {item.modifiers.map((modifier) => (
-                                            <span
-                                                key={modifier.id}
-                                                className="block"
-                                            >
-                                                • + {modifier.name}
-                                            </span>
-                                        ))}
-                                    </div>
-                                </div>
-                                <div className="ml-2 flex flex-col items-end justify-between gap-2">
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon"
-                                        className="text-destructive hover:text-destructive"
-                                        onClick={() =>
-                                            removeFromCart(item.cartItemId)
-                                        }
-                                    >
-                                        <Trash2 size={14} />
-                                        <span className="sr-only">
-                                            Remove {item.name}
-                                        </span>
-                                    </Button>
-                                    <div className="inline-flex overflow-hidden rounded-md border bg-background">
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="icon"
-                                            className="size-7"
-                                            onClick={() =>
-                                                updateQty(item.cartItemId, -1)
-                                            }
-                                        >
-                                            <Minus size={12} />
-                                            <span className="sr-only">
-                                                Decrease {item.name}
-                                            </span>
-                                        </Button>
-                                        <span className="flex w-8 items-center justify-center text-sm">
-                                            {item.qty}
-                                        </span>
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="icon"
-                                            className="size-7"
-                                            onClick={() =>
-                                                updateQty(item.cartItemId, 1)
-                                            }
-                                        >
-                                            <Plus size={12} />
-                                            <span className="sr-only">
-                                                Increase {item.name}
-                                            </span>
-                                        </Button>
-                                    </div>
-                                </div>
-                            </Card>
-                        ))
-                    )}
+                    {renderCartItems()}
                 </div>
 
-                <div className="border-t p-6 text-sm">
-                    <div className="space-y-3">
-                        <div className="flex justify-between">
-                            <span>Subtotal</span>
-                            <span>{formatCurrency(cartTotal)}</span>
-                        </div>
-                        <div className="flex justify-between">
-                            <span>Tax (10%)</span>
-                            <span>{formatCurrency(tax)}</span>
-                        </div>
-                        <Separator />
-                        <div className="flex justify-between text-lg font-bold">
-                            <span>Total</span>
-                            <span>{formatCurrency(cartTotal + tax)}</span>
-                        </div>
-                    </div>
-
-                    <Button
-                        type="button"
-                        size="lg"
-                        disabled={cart.length === 0}
-                        className="mt-4 w-full gap-2"
-                        onClick={() =>
-                            alert(
-                                `Processing payment for ${formatCurrency(cartTotal + tax)}`,
-                            )
-                        }
-                    >
-                        <CreditCard size={20} />
-                        Charge {formatCurrency(cartTotal + tax)}
-                    </Button>
+                <div className="border-t p-6">
+                    <CartSummaryContent />
                 </div>
             </div>
+
+            <Sheet open={isCartOpen} onOpenChange={setIsCartOpen}>
+                <SheetTrigger asChild>
+                    <Button
+                        type="button"
+                        disabled={cartIsEmpty}
+                        className="fixed bottom-4 left-4 right-4 z-40 flex items-center justify-between rounded-full px-6 py-4 shadow-2xl lg:hidden"
+                    >
+                        <div className="text-left">
+                            <p className="text-xs font-semibold uppercase tracking-[0.25em] text-white/70">
+                                {cartIsEmpty
+                                    ? 'Cart'
+                                    : `${totalItems} ${totalItems === 1 ? 'item' : 'items'}`}
+                            </p>
+                            <p className="text-base font-semibold">
+                                {cartIsEmpty
+                                    ? 'No items yet'
+                                    : formatCurrency(chargeTotal)}
+                            </p>
+                        </div>
+                        <div className="inline-flex items-center gap-2 text-sm font-semibold">
+                            View order
+                            <ShoppingCart size={18} />
+                        </div>
+                    </Button>
+                </SheetTrigger>
+                <SheetContent
+                    side="bottom"
+                    className="h-[85vh] max-h-[95vh] rounded-t-3xl border-none p-0 lg:hidden"
+                >
+                    <SheetHeader className="border-b bg-muted/40">
+                        <SheetTitle>Current Order</SheetTitle>
+                        <SheetDescription>
+                            Review items before completing the payment.
+                        </SheetDescription>
+                    </SheetHeader>
+                    <div className="flex-1 space-y-3 overflow-y-auto p-4">
+                        {renderCartItems()}
+                    </div>
+                    <SheetFooter className="border-t bg-background p-6">
+                        <CartSummaryContent />
+                    </SheetFooter>
+                </SheetContent>
+            </Sheet>
 
             <Dialog
                 open={Boolean(selectedProduct)}
@@ -566,9 +618,7 @@ const PosInterface = () => {
                         <div className="custom-scrollbar flex-1 space-y-6 overflow-y-auto p-6">
                             {selectedProduct.variants?.length ? (
                                 <div>
-                                    <p className="mb-3">
-                                        Size
-                                    </p>
+                                    <p className="mb-3">Size</p>
                                     <div className="grid grid-cols-2 gap-3">
                                         {selectedProduct.variants.map(
                                             (variant) => {
@@ -611,9 +661,7 @@ const PosInterface = () => {
 
                             {selectedProduct.modifiers?.length ? (
                                 <div>
-                                    <p className="mb-3">
-                                        Extras
-                                    </p>
+                                    <p className="mb-3">Extras</p>
                                     <div className="space-y-2">
                                         {selectedProduct.modifiers.map(
                                             (modifier) => {
