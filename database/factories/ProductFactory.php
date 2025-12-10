@@ -20,7 +20,7 @@ class ProductFactory extends Factory
         return [
             'name' => ucfirst($name),
             'description' => $this->faker->optional()->paragraph(),
-            'price' => $this->faker->randomFloat(2, 2, 25),
+            'price' => $this->faker->randomFloat(2, 5000, 50000),
             'stock_quantity' => $this->faker->numberBetween(5, 200),
             'category_id' => Category::factory(),
             'is_active' => $this->faker->boolean(95),

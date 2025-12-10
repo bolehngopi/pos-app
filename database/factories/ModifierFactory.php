@@ -23,7 +23,7 @@ class ModifierFactory extends Factory
                 'Vanilla Syrup',
                 'Caramel Drizzle',
             ]),
-            'price' => $this->faker->randomFloat(2, 0.25, 3),
+            'price' => $this->faker->randomFloat(2, 1000, 10000),
             'product_id' => Product::factory(),
         ];
     }

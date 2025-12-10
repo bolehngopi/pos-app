@@ -17,7 +17,7 @@ class VariantFactory extends Factory
     {
         return [
             'name' => $this->faker->randomElement(['Small', 'Medium', 'Large', 'Extra Large']),
-            'price' => $this->faker->randomFloat(2, 0, 5),
+            'price' => $this->faker->randomFloat(2, 0, 10000),
             'product_id' => Product::factory(),
         ];
     }

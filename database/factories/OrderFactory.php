@@ -18,7 +18,7 @@ class OrderFactory extends Factory
     {
         return [
             'cashier_id' => User::factory(),
-            'total_amount' => $this->faker->randomFloat(2, 10, 250),
+            'total_amount' => $this->faker->randomFloat(2, 10000, 250000),
             'status' => $this->faker->randomElement(OrderStatusEnum::values()),
         ];
     }
