@@ -2,13 +2,13 @@
 
 namespace Database\Seeders;
 
-use App\Models\Modifier;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\User;
 // use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use function random_int;
 
 class DatabaseSeeder extends Seeder
 {
@@ -38,11 +38,11 @@ class DatabaseSeeder extends Seeder
                 ->for($user, 'cashier')
                 ->has(
                     OrderItem::factory()
-                        ->state(fn() => [
+                        ->state(fn () => [
                             'product_id' => $product->id,
-                            'price' => $product->price,
+                            'quantity' => random_int(1, 3),
                         ])
-                        ->count(rand(1, 3))
+                        ->count(random_int(1, 3))
                 )
                 ->create();
         });
