@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\PosController;
+use App\Http\Controllers\ProductController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Laravel\Fortify\Features;
@@ -13,6 +14,7 @@ Route::get('/', function () {
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', fn () => Inertia::render('dashboard/index'))->name('dashboard');
+    Route::resource('products', ProductController::class)->except(['show']);
 });
 
 Route::get('/pos', PosController::class)->name('pos.index');
