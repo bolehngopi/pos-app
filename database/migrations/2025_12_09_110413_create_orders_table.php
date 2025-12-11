@@ -14,7 +14,11 @@ return new class extends Migration
     {
         Schema::create('orders', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('cashier_id')->constrained('users', 'id')->cascadeOnDelete();
+            $table->foreignId('cashier_id')->constrained('users', column: 'id')->cascadeOnDelete();
+            $table->foreignId('customer_id')->nullable()->constrained('users', column: 'id')->nullOnDelete();
+            $table->string('reference_number')->unique();
+            $table->string('customer_name')->nullable();
+            $table->string('customer_email')->nullable();
             $table->decimal('total_amount', 19, 4);
             $table->enum('status', OrderStatusEnum::values())->default(OrderStatusEnum::PENDING->value);
             $table->timestamps();
