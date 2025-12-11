@@ -64,7 +64,10 @@ class ProductController extends Controller
 
     public function store(ProductStoreRequest $request): RedirectResponse
     {
-        Product::create($this->formatPayload($request));
+        $product = Product::create($this->formatPayload($request));
+
+        $this->syncVariants($product, $request->validated('variants') ?? []);
+        $this->syncModifiers($product, $request->validated('modifiers') ?? []);
 
         return redirect()->route('products.index')
             ->with('success', 'Product created successfully.');
@@ -73,7 +76,7 @@ class ProductController extends Controller
     public function edit(Product $product): Response
     {
         return Inertia::render('products/edit', [
-            'product' => $product->load('category'),
+            'product' => $product->load('category', 'variants', 'modifiers'),
             'categories' => Category::orderBy('name')->get(['id', 'name']),
         ]);
     }
@@ -81,6 +84,9 @@ class ProductController extends Controller
     public function update(ProductUpdateRequest $request, Product $product): RedirectResponse
     {
         $product->update($this->formatPayload($request));
+
+        $this->syncVariants($product, $request->validated('variants') ?? []);
+        $this->syncModifiers($product, $request->validated('modifiers') ?? []);
 
         return redirect()->route('products.index')
             ->with('success', 'Product updated successfully.');
@@ -103,7 +109,46 @@ class ProductController extends Controller
             ? (int) $data['stock_quantity']
             : 0;
         $data['category_id'] = (int) $data['category_id'];
+        unset($data['variants'], $data['modifiers']);
 
         return $data;
+    }
+
+    private function syncVariants(Product $product, array $variants): void
+    {
+        $product->variants()->delete();
+
+        $payload = collect($variants)
+            ->filter(fn ($variant) => filled($variant['name'] ?? null))
+            ->map(fn ($variant) => [
+                'name' => $variant['name'],
+                'price' => isset($variant['price'])
+                    ? (float) $variant['price']
+                    : 0,
+            ])
+            ->values();
+
+        if ($payload->isNotEmpty()) {
+            $product->variants()->createMany($payload->all());
+        }
+    }
+
+    private function syncModifiers(Product $product, array $modifiers): void
+    {
+        $product->modifiers()->delete();
+
+        $payload = collect($modifiers)
+            ->filter(fn ($modifier) => filled($modifier['name'] ?? null))
+            ->map(fn ($modifier) => [
+                'name' => $modifier['name'],
+                'price' => isset($modifier['price'])
+                    ? (float) $modifier['price']
+                    : 0,
+            ])
+            ->values();
+
+        if ($payload->isNotEmpty()) {
+            $product->modifiers()->createMany($payload->all());
+        }
     }
 }

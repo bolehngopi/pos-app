@@ -37,6 +37,8 @@ export default function CreateProductPage() {
         stock_quantity: '',
         description: '',
         is_active: true,
+        variants: [],
+        modifiers: [],
     });
 
     const handleSubmit = (event: FormEvent<HTMLFormElement>) => {

@@ -20,6 +20,12 @@ class ProductStoreRequest extends FormRequest
             'stock_quantity' => ['nullable', 'integer', 'min:0'],
             'category_id' => ['required', 'exists:categories,id'],
             'is_active' => ['sometimes', 'boolean'],
+            'variants' => ['nullable', 'array'],
+            'variants.*.name' => ['required_with:variants', 'string', 'max:255'],
+            'variants.*.price' => ['nullable', 'numeric', 'min:0'],
+            'modifiers' => ['nullable', 'array'],
+            'modifiers.*.name' => ['required_with:modifiers', 'string', 'max:255'],
+            'modifiers.*.price' => ['nullable', 'numeric', 'min:0'],
         ];
     }
 }

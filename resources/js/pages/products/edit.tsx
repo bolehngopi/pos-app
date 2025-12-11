@@ -35,6 +35,24 @@ export default function EditProductPage() {
         stock_quantity: String(product.stock_quantity ?? ''),
         description: product.description ?? '',
         is_active: Boolean(product.is_active),
+        variants:
+            product.variants?.map((variant) => ({
+                id: variant.id,
+                clientId: `variant-${variant.id}`,
+                name: variant.name ?? '',
+                price: variant.price !== undefined && variant.price !== null
+                    ? String(variant.price)
+                    : '',
+            })) ?? [],
+        modifiers:
+            product.modifiers?.map((modifier) => ({
+                id: modifier.id,
+                clientId: `modifier-${modifier.id}`,
+                name: modifier.name ?? '',
+                price: modifier.price !== undefined && modifier.price !== null
+                    ? String(modifier.price)
+                    : '',
+            })) ?? [],
     });
 
     const handleSubmit = (event: FormEvent<HTMLFormElement>) => {

@@ -1,4 +1,5 @@
 import InputError from '@/components/input-error';
+import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -11,6 +12,19 @@ import {
 } from '@/components/ui/select';
 import { type Category } from '@/types';
 import { type InertiaFormProps } from '@inertiajs/react';
+import { Plus, Trash2 } from 'lucide-react';
+
+const createClientId = () =>
+    typeof crypto !== 'undefined' && 'randomUUID' in crypto
+        ? crypto.randomUUID()
+        : Math.random().toString(36).slice(2);
+
+export type ProductOptionFormValue = {
+    id?: number;
+    clientId: string;
+    name: string;
+    price: string;
+};
 
 export type ProductFormData = {
     name: string;
@@ -19,6 +33,8 @@ export type ProductFormData = {
     stock_quantity: string;
     description: string;
     is_active: boolean;
+    variants: ProductOptionFormValue[];
+    modifiers: ProductOptionFormValue[];
 };
 
 interface ProductFormProps {
@@ -28,6 +44,47 @@ interface ProductFormProps {
 
 export function ProductForm({ form, categories }: ProductFormProps) {
     const { data, setData, errors } = form;
+
+    const variants = data.variants ?? [];
+    const modifiers = data.modifiers ?? [];
+
+    const hasVariantErrors = Object.keys(errors).some((key) =>
+        key.startsWith('variants'),
+    );
+    const hasModifierErrors = Object.keys(errors).some((key) =>
+        key.startsWith('modifiers'),
+    );
+
+    const updateOption = (
+        type: 'variants' | 'modifiers',
+        index: number,
+        field: 'name' | 'price',
+        value: string,
+    ) => {
+        const list = [...(data[type] ?? [])];
+        list[index] = {
+            ...list[index],
+            [field]: value,
+        };
+        setData(type, list);
+    };
+
+    const addOption = (type: 'variants' | 'modifiers') => {
+        setData(type, [
+            ...(data[type] ?? []),
+            {
+                clientId: createClientId(),
+                name: '',
+                price: '',
+            },
+        ]);
+    };
+
+    const removeOption = (type: 'variants' | 'modifiers', index: number) => {
+        const list = [...(data[type] ?? [])];
+        list.splice(index, 1);
+        setData(type, list);
+    };
 
     return (
         <div className="grid gap-6 p-4">
@@ -145,6 +202,150 @@ export function ProductForm({ form, categories }: ProductFormProps) {
                     </div>
                 </div>
                 <InputError message={errors.is_active} />
+            </div>
+
+            <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                    <div>
+                        <Label>Variants</Label>
+                        <p className="text-sm text-muted-foreground">
+                            Optional sizes or options that add to the price.
+                        </p>
+                    </div>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => addOption('variants')}
+                    >
+                        <Plus className="mr-2 size-4" /> Add variant
+                    </Button>
+                </div>
+                <div className="space-y-3">
+                    {variants.length === 0 && (
+                        <p className="text-sm text-muted-foreground">
+                            No variants yet. Add sizes like “Medium” or “Large”.
+                        </p>
+                    )}
+                    {variants.map((variant, index) => (
+                        <div
+                            key={variant.clientId ?? `${variant.id}-${index}`}
+                            className="grid gap-3 rounded-lg border p-3 md:grid-cols-[1fr_minmax(120px,180px)_auto]"
+                        >
+                            <Input
+                                placeholder="Variant name"
+                                value={variant.name}
+                                onChange={(event) =>
+                                    updateOption(
+                                        'variants',
+                                        index,
+                                        'name',
+                                        event.target.value,
+                                    )
+                                }
+                            />
+                            <Input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                placeholder="0"
+                                value={variant.price}
+                                onChange={(event) =>
+                                    updateOption(
+                                        'variants',
+                                        index,
+                                        'price',
+                                        event.target.value,
+                                    )
+                                }
+                            />
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => removeOption('variants', index)}
+                            >
+                                <Trash2 className="size-4" />
+                                <span className="sr-only">Remove variant</span>
+                            </Button>
+                        </div>
+                    ))}
+                </div>
+                {hasVariantErrors && (
+                    <InputError message="Please complete all variant fields before saving." />
+                )}
+            </div>
+
+            <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                    <div>
+                        <Label>Modifiers</Label>
+                        <p className="text-sm text-muted-foreground">
+                            Extras like toppings or add-ons with an optional fee.
+                        </p>
+                    </div>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => addOption('modifiers')}
+                    >
+                        <Plus className="mr-2 size-4" /> Add modifier
+                    </Button>
+                </div>
+                <div className="space-y-3">
+                    {modifiers.length === 0 && (
+                        <p className="text-sm text-muted-foreground">
+                            No modifiers yet. Add extras like “Extra Shot”.
+                        </p>
+                    )}
+                    {modifiers.map((modifier, index) => (
+                        <div
+                            key={modifier.clientId ?? `${modifier.id}-${index}`}
+                            className="grid gap-3 rounded-lg border p-3 md:grid-cols-[1fr_minmax(120px,180px)_auto]"
+                        >
+                            <Input
+                                placeholder="Modifier name"
+                                value={modifier.name}
+                                onChange={(event) =>
+                                    updateOption(
+                                        'modifiers',
+                                        index,
+                                        'name',
+                                        event.target.value,
+                                    )
+                                }
+                            />
+                            <Input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                placeholder="0"
+                                value={modifier.price}
+                                onChange={(event) =>
+                                    updateOption(
+                                        'modifiers',
+                                        index,
+                                        'price',
+                                        event.target.value,
+                                    )
+                                }
+                            />
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => removeOption('modifiers', index)}
+                            >
+                                <Trash2 className="size-4" />
+                                <span className="sr-only">Remove modifier</span>
+                            </Button>
+                        </div>
+                    ))}
+                </div>
+                {hasModifierErrors && (
+                    <InputError message="Please complete all modifier fields before saving." />
+                )}
             </div>
         </div>
     );
