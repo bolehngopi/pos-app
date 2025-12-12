@@ -13,7 +13,7 @@ import {
 import { dashboard } from '@/routes';
 import { type NavItem } from '@/types';
 import { Link } from '@inertiajs/react';
-import { Boxes, LayoutGrid } from 'lucide-react';
+import { Boxes, LayoutGrid, Monitor, ReceiptText } from 'lucide-react';
 import AppLogo from './app-logo';
 
 const mainNavItems: NavItem[] = [
@@ -23,6 +23,11 @@ const mainNavItems: NavItem[] = [
         icon: LayoutGrid,
     },
     {
+        title: 'Orders',
+        href: '/orders',
+        icon: ReceiptText,
+    },
+    {
         title: 'Products',
         href: '/products',
         icon: Boxes,
@@ -30,7 +35,11 @@ const mainNavItems: NavItem[] = [
 ];
 
 const footerNavItems: NavItem[] = [
-
+    {
+        title: 'POS',
+        href: '/pos',
+        icon: Monitor,
+    }
 ];
 
 export function AppSidebar() {

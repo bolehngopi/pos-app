@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PosCheckoutController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\ProductController;
@@ -19,6 +20,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('/pos', PosController::class)->name('pos.index');
     Route::post('/pos/checkout', PosCheckoutController::class)->name('pos.checkout');
+
+    Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
+    Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
 });
 
 require __DIR__.'/settings.php';

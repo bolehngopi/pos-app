@@ -98,21 +98,52 @@ export interface Modifier {
 
 export interface Order {
     id: number;
+    reference_number: string;
+    customer_name?: string | null;
+    customer_email?: string | null;
     total_amount: number;
     status: string;
-    items: OrderItem[];
-    cashier_id?: number;
+    cashier_id?: number | null;
     cashier?: User;
     created_at: string;
     updated_at: string;
+    order_items?: OrderItem[];
+    order_items_count?: number;
+    payments?: Payment[];
 }
 
 export interface OrderItem {
     id: number;
     product?: Product;
+    variant?: Variant | null;
     order?: Order;
     quantity: number;
     price: number;
+    modifiers?: PosReceiptItemModifier[] | null;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface Payment {
+    id: number;
+    order_id?: number | null;
+    provider?: string | null;
+    external_id: string;
+    invoice_id?: string | null;
+    reference_id?: string | null;
+    customer_id?: string | null;
+    currency: string;
+    amount: number;
+    fee: number;
+    status: string;
+    payment_method_type?: string | null;
+    payment_channel?: string | null;
+    paid_at?: string | null;
+    expires_at?: string | null;
+    metadata?: Record<string, unknown> | null;
+    response_payload?: Record<string, unknown> | null;
+    failure_code?: string | null;
+    failure_message?: string | null;
     created_at: string;
     updated_at: string;
 }
