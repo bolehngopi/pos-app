@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\PosCheckoutController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\ProductController;
 use Illuminate\Support\Facades\Route;
@@ -15,8 +16,9 @@ Route::get('/', function () {
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', fn () => Inertia::render('dashboard/index'))->name('dashboard');
     Route::resource('products', ProductController::class)->except(['show']);
-});
 
-Route::get('/pos', PosController::class)->name('pos.index');
+    Route::get('/pos', PosController::class)->name('pos.index');
+    Route::post('/pos/checkout', PosCheckoutController::class)->name('pos.checkout');
+});
 
 require __DIR__.'/settings.php';

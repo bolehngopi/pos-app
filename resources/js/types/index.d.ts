@@ -22,11 +22,17 @@ export interface NavItem {
     isActive?: boolean;
 }
 
+export interface FlashMessages {
+    success?: string | null;
+    error?: string | null;
+}
+
 export interface SharedData {
     name: string;
     quote: { message: string; author: string };
     auth: Auth;
     sidebarOpen: boolean;
+    flash?: FlashMessages;
     [key: string]: unknown;
 }
 
@@ -109,4 +115,34 @@ export interface OrderItem {
     price: number;
     created_at: string;
     updated_at: string;
+}
+
+export interface PosReceiptItemModifier {
+    id: number;
+    name: string;
+    price: number;
+}
+
+export interface PosReceiptItem {
+    name: string;
+    variant?: string | null;
+    modifiers: PosReceiptItemModifier[];
+    quantity: number;
+    unit_price: number;
+    line_total: number;
+}
+
+export interface PosReceipt {
+    reference_number: string;
+    subtotal: number;
+    tax: number;
+    tax_rate: number;
+    total: number;
+    amount_paid: number;
+    change: number;
+    payment_method: string;
+    customer_name?: string | null;
+    customer_email?: string | null;
+    placed_at: string;
+    items: PosReceiptItem[];
 }

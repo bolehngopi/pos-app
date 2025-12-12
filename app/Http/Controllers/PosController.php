@@ -73,6 +73,9 @@ class PosController extends Controller
         return Inertia::render('pos', [
             'categories' => $categories,
             'products' => $products,
+            'taxRate' => (float) config('pos.tax_rate', 0.1),
+            'paymentMethods' => config('pos.payment_methods'),
+            'recentOrder' => session('recent_order'),
         ]);
     }
 }

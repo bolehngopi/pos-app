@@ -15,7 +15,15 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { RadioGroup } from '@/components/ui/radio-group';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import {
@@ -28,8 +36,15 @@ import {
     SheetTrigger,
 } from '@/components/ui/sheet';
 import { formatCurrency } from '@/lib/utils';
-import type { Category, Modifier, Product, SharedData, Variant } from '@/types';
-import { usePage } from '@inertiajs/react';
+import type {
+    Category,
+    Modifier,
+    PosReceipt,
+    Product,
+    SharedData,
+    Variant,
+} from '@/types';
+import { useForm, usePage } from '@inertiajs/react';
 import {
     CreditCard,
     Minus,
@@ -38,11 +53,31 @@ import {
     ShoppingCart,
     Trash2,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { type FormEvent, useEffect, useMemo, useState } from 'react';
+
+type PaymentMethodMap = Record<string, string>;
 
 type PosPageProps = SharedData & {
     categories: Category[];
     products: Product[];
+    taxRate: number;
+    paymentMethods: PaymentMethodMap;
+    recentOrder?: PosReceipt | null;
+};
+
+type CheckoutPayloadItem = {
+    product_id: number;
+    variant_id: number | null;
+    quantity: number;
+    modifiers: number[];
+};
+
+type CheckoutFormData = {
+    customer_name: string;
+    customer_email: string;
+    payment_method: string;
+    amount_paid: string;
+    items: CheckoutPayloadItem[];
 };
 
 type CartItem = {
@@ -59,6 +94,9 @@ type CartItem = {
 const FALLBACK_IMAGE =
     'https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=800&q=80';
 
+const formatPercent = (value: number) =>
+    (value * 100).toFixed(2).replace(/\.00$/, '');
+
 const PosInterface = () => {
     const { props } = usePage<PosPageProps>();
     const categories = useMemo(
@@ -66,6 +104,24 @@ const PosInterface = () => {
         [props.categories],
     );
     const products = useMemo(() => props.products ?? [], [props.products]);
+    const taxRate = props.taxRate ?? 0.1;
+    const paymentMethods = useMemo<PaymentMethodMap>(
+        () => props.paymentMethods ?? {},
+        [props.paymentMethods],
+    );
+    const paymentMethodFallback = useMemo(
+        () => Object.keys(paymentMethods)[0] ?? 'cash',
+        [paymentMethods],
+    );
+    const recentOrder = props.recentOrder ?? null;
+
+    const checkoutForm = useForm<CheckoutFormData>({
+        customer_name: '',
+        customer_email: '',
+        payment_method: paymentMethodFallback,
+        amount_paid: '',
+        items: [],
+    });
 
     const [cart, setCart] = useState<CartItem[]>([]);
     const [activeCategory, setActiveCategory] = useState<number | 'all'>('all');
@@ -79,6 +135,40 @@ const PosInterface = () => {
     );
     const [selectedModifiers, setSelectedModifiers] = useState<Modifier[]>([]);
     const [isCartOpen, setIsCartOpen] = useState(false);
+    const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
+    const [isReceiptOpen, setIsReceiptOpen] = useState(Boolean(recentOrder));
+    const [receipt, setReceipt] = useState<PosReceipt | null>(recentOrder);
+
+    useEffect(() => {
+        if (recentOrder) {
+            setReceipt(recentOrder);
+            setIsReceiptOpen(true);
+            setIsCheckoutOpen(false);
+            setCart([]);
+            checkoutForm.reset('customer_name', 'customer_email', 'amount_paid');
+            checkoutForm.setData('payment_method', paymentMethodFallback);
+        }
+    }, [recentOrder, checkoutForm, paymentMethodFallback]);
+
+    useEffect(() => {
+        if (!Object.keys(paymentMethods).length) {
+            return;
+        }
+
+        if (!paymentMethods[checkoutForm.data.payment_method]) {
+            checkoutForm.setData('payment_method', paymentMethodFallback);
+        }
+    }, [paymentMethods, paymentMethodFallback, checkoutForm]);
+
+    useEffect(() => {
+        if (checkoutForm.data.payment_method !== paymentMethodFallback) {
+            checkoutForm.setData('payment_method', paymentMethodFallback);
+        }
+    }, [paymentMethodFallback, checkoutForm]);
+
+    useEffect(() => {
+        setIsReceiptOpen(Boolean(recentOrder));
+    }, [recentOrder]);
 
     const toNumber = (value?: number | string | null) => {
         if (typeof value === 'string') {
@@ -220,7 +310,7 @@ const PosInterface = () => {
         [cart],
     );
 
-    const tax = cartTotal * 0.1;
+    const tax = cartTotal * taxRate;
     const totalItems = useMemo(
         () => cart.reduce((sum, item) => sum + item.qty, 0),
         [cart],
@@ -243,14 +333,52 @@ const PosInterface = () => {
 
     const cartIsEmpty = cart.length === 0;
     const chargeTotal = cartTotal + tax;
+    const amountPaidNumber = useMemo(() => {
+        const parsed = parseFloat(checkoutForm.data.amount_paid ?? '0');
+        return Number.isNaN(parsed) ? 0 : parsed;
+    }, [checkoutForm.data.amount_paid]);
+    const paymentShort = amountPaidNumber + 0.0001 < chargeTotal;
+    const changeDue = paymentShort ? 0 : amountPaidNumber - chargeTotal;
 
     const handleCheckout = () => {
         if (cartIsEmpty) {
             return;
         }
 
-        alert(`Processing payment for ${formatCurrency(chargeTotal)}`);
+        setIsCheckoutOpen(true);
         setIsCartOpen(false);
+    };
+
+    const handleCheckoutSubmit = (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+
+        if (cartIsEmpty || checkoutForm.processing) {
+            return;
+        }
+
+        const payloadItems: CheckoutPayloadItem[] = cart.map((item) => ({
+            product_id: item.productId,
+            variant_id: item.variant?.id ?? null,
+            quantity: item.qty,
+            modifiers: item.modifiers.map((modifier) => modifier.id),
+        }));
+
+        checkoutForm.transform((data) => ({
+            ...data,
+            amount_paid: parseFloat(data.amount_paid ?? '0') || 0,
+            items: payloadItems,
+        }));
+
+        checkoutForm.post('/pos/checkout', {
+            preserveScroll: true,
+            onSuccess: () => {
+                setIsCheckoutOpen(false);
+                setCart([]);
+                closeModal();
+                checkoutForm.reset('customer_name', 'customer_email', 'amount_paid');
+                checkoutForm.setData('payment_method', paymentMethodFallback);
+            },
+        });
     };
 
     const renderCartItems = () =>
@@ -348,7 +476,9 @@ const PosInterface = () => {
                     <span>{formatCurrency(cartTotal)}</span>
                 </div>
                 <div className="flex justify-between">
-                    <span>Tax (10%)</span>
+                    <span>
+                        Tax ({formatPercent(taxRate)}%)
+                    </span>
                     <span>{formatCurrency(tax)}</span>
                 </div>
                 <Separator />
@@ -576,6 +706,336 @@ const PosInterface = () => {
                     </SheetFooter>
                 </SheetContent>
             </Sheet>
+
+            <Dialog
+                open={isCheckoutOpen}
+                onOpenChange={(open) => {
+                    setIsCheckoutOpen(open);
+                    if (!open) {
+                        checkoutForm.clearErrors();
+                    }
+                }}
+            >
+                <DialogContent className="max-w-2xl">
+                    <DialogHeader>
+                        <DialogTitle>Complete checkout</DialogTitle>
+                        <DialogDescription>
+                            Review the order, confirm the payment, and finalize the sale.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <form onSubmit={handleCheckoutSubmit} className="space-y-6">
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            <div className="space-y-2">
+                                <Label htmlFor="customer_name">Customer name</Label>
+                                <Input
+                                    id="customer_name"
+                                    placeholder="Optional"
+                                    value={checkoutForm.data.customer_name}
+                                    onChange={(event) =>
+                                        checkoutForm.setData(
+                                            'customer_name',
+                                            event.target.value,
+                                        )
+                                    }
+                                />
+                                {checkoutForm.errors.customer_name ? (
+                                    <p className="text-xs text-destructive">
+                                        {checkoutForm.errors.customer_name}
+                                    </p>
+                                ) : null}
+                            </div>
+
+                            <div className="space-y-2">
+                                <Label htmlFor="customer_email">Customer email</Label>
+                                <Input
+                                    id="customer_email"
+                                    placeholder="Optional"
+                                    type="email"
+                                    value={checkoutForm.data.customer_email}
+                                    onChange={(event) =>
+                                        checkoutForm.setData(
+                                            'customer_email',
+                                            event.target.value,
+                                        )
+                                    }
+                                />
+                                {checkoutForm.errors.customer_email ? (
+                                    <p className="text-xs text-destructive">
+                                        {checkoutForm.errors.customer_email}
+                                    </p>
+                                ) : null}
+                            </div>
+                        </div>
+
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            <div className="space-y-2">
+                                <Label htmlFor="payment_method">Payment method</Label>
+                                <Select
+                                    value={checkoutForm.data.payment_method}
+                                    onValueChange={(value) =>
+                                        checkoutForm.setData('payment_method', value)
+                                    }
+                                >
+                                    <SelectTrigger id="payment_method">
+                                        <SelectValue placeholder="Select method" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {Object.entries(paymentMethods).map(
+                                            ([key, label]) => (
+                                                <SelectItem key={key} value={key}>
+                                                    {label}
+                                                </SelectItem>
+                                            ),
+                                        )}
+                                    </SelectContent>
+                                </Select>
+                                {checkoutForm.errors.payment_method ? (
+                                    <p className="text-xs text-destructive">
+                                        {checkoutForm.errors.payment_method}
+                                    </p>
+                                ) : null}
+                            </div>
+
+                            <div className="space-y-2">
+                                <Label htmlFor="amount_paid">Amount received</Label>
+                                <Input
+                                    id="amount_paid"
+                                    type="number"
+                                    inputMode="decimal"
+                                    step="0.01"
+                                    min="0"
+                                    value={checkoutForm.data.amount_paid}
+                                    onChange={(event) =>
+                                        checkoutForm.setData(
+                                            'amount_paid',
+                                            event.target.value,
+                                        )
+                                    }
+                                />
+                                {checkoutForm.errors.amount_paid ? (
+                                    <p className="text-xs text-destructive">
+                                        {checkoutForm.errors.amount_paid}
+                                    </p>
+                                ) : null}
+                            </div>
+                        </div>
+
+                        <div className="rounded-2xl border">
+                            <div className="border-b p-4">
+                                <p className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+                                    Order items ({totalItems})
+                                </p>
+                            </div>
+                            <div className="max-h-60 space-y-3 overflow-y-auto p-4">
+                                {cart.map((item) => (
+                                    <div key={item.cartItemId} className="text-sm">
+                                        <div className="flex items-center justify-between">
+                                            <p className="font-medium">
+                                                {item.qty}× {item.name}
+                                            </p>
+                                            <p className="text-right font-semibold">
+                                                {formatCurrency(item.unitPrice * item.qty)}
+                                            </p>
+                                        </div>
+                                        {item.variant ? (
+                                            <p className="text-muted-foreground">
+                                                • {item.variant.name}
+                                            </p>
+                                        ) : null}
+                                        {item.modifiers.map((modifier) => (
+                                            <p
+                                                key={modifier.id}
+                                                className="text-muted-foreground"
+                                            >
+                                                • +{modifier.name}
+                                            </p>
+                                        ))}
+                                    </div>
+                                ))}
+                            </div>
+                            <div className="space-y-2 border-t p-4 text-sm">
+                                <div className="flex justify-between">
+                                    <span>Subtotal</span>
+                                    <span>{formatCurrency(cartTotal)}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                    <span>
+                                        Tax ({formatPercent(taxRate)}%)
+                                    </span>
+                                    <span>{formatCurrency(tax)}</span>
+                                </div>
+                                <Separator />
+                                <div className="flex justify-between text-base font-semibold">
+                                    <span>Total due</span>
+                                    <span>{formatCurrency(chargeTotal)}</span>
+                                </div>
+                                <div className="flex justify-between text-base text-muted-foreground">
+                                    <span>Paid</span>
+                                    <span>{formatCurrency(amountPaidNumber)}</span>
+                                </div>
+                                <div className="flex justify-between text-base font-semibold">
+                                    <span>Change</span>
+                                    <span
+                                        className={
+                                            paymentShort ? 'text-destructive' : undefined
+                                        }
+                                    >
+                                        {formatCurrency(changeDue)}
+                                    </span>
+                                </div>
+                                {paymentShort ? (
+                                    <p className="text-xs text-destructive">
+                                        Payment must cover the total due before completing checkout.
+                                    </p>
+                                ) : null}
+                                {checkoutForm.errors.items ? (
+                                    <p className="text-xs text-destructive">
+                                        {checkoutForm.errors.items}
+                                    </p>
+                                ) : null}
+                            </div>
+                        </div>
+
+                        <DialogFooter>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                className="w-full sm:w-auto"
+                                onClick={() => setIsCheckoutOpen(false)}
+                                disabled={checkoutForm.processing}
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                type="submit"
+                                className="w-full sm:w-auto"
+                                disabled={
+                                    cartIsEmpty ||
+                                    checkoutForm.processing ||
+                                    paymentShort
+                                }
+                            >
+                                {checkoutForm.processing
+                                    ? 'Processing…'
+                                    : `Charge ${formatCurrency(chargeTotal)}`}
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog
+                open={Boolean(receipt) && isReceiptOpen}
+                onOpenChange={(open) => {
+                    setIsReceiptOpen(open);
+                    if (!open) {
+                        setReceipt(null);
+                    }
+                }}
+            >
+                <DialogContent className="max-w-xl">
+                    {receipt ? (
+                        <>
+                            <DialogHeader>
+                                <DialogTitle>Receipt #{receipt.reference_number}</DialogTitle>
+                                <DialogDescription>
+                                    {new Date(receipt.placed_at).toLocaleString()}
+                                </DialogDescription>
+                            </DialogHeader>
+
+                            <div className="space-y-4">
+                                <div className="grid gap-2 rounded-2xl border p-4 text-sm">
+                                    <div className="flex justify-between">
+                                        <span>Payment</span>
+                                        <span className="font-medium">
+                                            {paymentMethods[receipt.payment_method] ??
+                                                receipt.payment_method}
+                                        </span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span>Customer</span>
+                                        <span>
+                                            {receipt.customer_name ?? 'Walk-in'}
+                                            {receipt.customer_email
+                                                ? ` · ${receipt.customer_email}`
+                                                : ''}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div className="rounded-2xl border">
+                                    <div className="border-b p-4 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+                                        Items
+                                    </div>
+                                    <div className="divide-y">
+                                        {receipt.items.map((item, index) => (
+                                            <div
+                                                key={`${item.name}-${index}`}
+                                                className="p-4 text-sm"
+                                            >
+                                                <div className="flex items-center justify-between">
+                                                    <p className="font-medium">
+                                                        {item.quantity}× {item.name}
+                                                    </p>
+                                                    <p className="font-semibold">
+                                                        {formatCurrency(item.line_total)}
+                                                    </p>
+                                                </div>
+                                                {item.variant ? (
+                                                    <p className="text-muted-foreground">
+                                                        • {item.variant}
+                                                    </p>
+                                                ) : null}
+                                                {item.modifiers.map((modifier) => (
+                                                    <p
+                                                        key={modifier.id}
+                                                        className="text-muted-foreground"
+                                                    >
+                                                        • +{modifier.name}
+                                                    </p>
+                                                ))}
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                <div className="space-y-2 rounded-2xl border p-4 text-sm">
+                                    <div className="flex justify-between">
+                                        <span>Subtotal</span>
+                                        <span>{formatCurrency(receipt.subtotal)}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span>
+                                            Tax ({formatPercent(receipt.tax_rate)}%)
+                                        </span>
+                                        <span>{formatCurrency(receipt.tax)}</span>
+                                    </div>
+                                    <Separator />
+                                    <div className="flex justify-between text-base font-semibold">
+                                        <span>Total</span>
+                                        <span>{formatCurrency(receipt.total)}</span>
+                                    </div>
+                                    <div className="flex justify-between text-base">
+                                        <span>Paid</span>
+                                        <span>{formatCurrency(receipt.amount_paid)}</span>
+                                    </div>
+                                    <div className="flex justify-between text-base font-semibold">
+                                        <span>Change</span>
+                                        <span>{formatCurrency(receipt.change)}</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <DialogFooter>
+                                <Button type="button" onClick={() => setIsReceiptOpen(false)}>
+                                    Close
+                                </Button>
+                            </DialogFooter>
+                        </>
+                    ) : null}
+                </DialogContent>
+            </Dialog>
 
             <Dialog
                 open={Boolean(selectedProduct)}
