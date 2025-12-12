@@ -13,6 +13,7 @@ import {
 import { type Category } from '@/types';
 import { type InertiaFormProps } from '@inertiajs/react';
 import { Plus, Trash2 } from 'lucide-react';
+import { type ChangeEvent, useEffect, useRef, useState } from 'react';
 
 const createClientId = () =>
     typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -35,18 +36,70 @@ export type ProductFormData = {
     is_active: boolean;
     variants: ProductOptionFormValue[];
     modifiers: ProductOptionFormValue[];
+    image: File | null;
+    remove_image: boolean;
 };
 
 interface ProductFormProps {
     form: InertiaFormProps<ProductFormData>;
     categories: Pick<Category, 'id' | 'name'>[];
+    initialImage?: string | null;
 }
 
-export function ProductForm({ form, categories }: ProductFormProps) {
+export function ProductForm({ form, categories, initialImage = null }: ProductFormProps) {
     const { data, setData, errors } = form;
 
     const variants = data.variants ?? [];
     const modifiers = data.modifiers ?? [];
+    const fileInputRef = useRef<HTMLInputElement | null>(null);
+    const objectUrlRef = useRef<string | null>(null);
+    const [preview, setPreview] = useState<string | null>(initialImage ?? null);
+
+    useEffect(() => {
+        if (!data.image && !data.remove_image) {
+            setPreview(initialImage ?? null);
+        }
+    }, [initialImage, data.image, data.remove_image]);
+
+    useEffect(() => {
+        return () => {
+            if (objectUrlRef.current) {
+                URL.revokeObjectURL(objectUrlRef.current);
+            }
+        };
+    }, []);
+
+    const setPreviewFromFile = (file: File | null, useInitialFallback = true) => {
+        if (objectUrlRef.current) {
+            URL.revokeObjectURL(objectUrlRef.current);
+            objectUrlRef.current = null;
+        }
+
+        if (file) {
+            const objectUrl = URL.createObjectURL(file);
+            objectUrlRef.current = objectUrl;
+            setPreview(objectUrl);
+        } else {
+            setPreview(useInitialFallback ? initialImage ?? null : null);
+        }
+    };
+
+    const handleImageChange = (event: ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0] ?? null;
+        setData('image', file);
+        setData('remove_image', false);
+        setPreviewFromFile(file);
+    };
+
+    const handleRemoveImage = () => {
+        setData('image', null);
+        setData('remove_image', true);
+        setPreviewFromFile(null, false);
+
+        if (fileInputRef.current) {
+            fileInputRef.current.value = '';
+        }
+    };
 
     const hasVariantErrors = Object.keys(errors).some((key) =>
         key.startsWith('variants'),
@@ -182,6 +235,56 @@ export function ProductForm({ form, categories }: ProductFormProps) {
                     placeholder="Short summary for baristas and receipts"
                 />
                 <InputError message={errors.description} />
+            </div>
+
+            <div className="space-y-3">
+                <div>
+                    <Label htmlFor="image">Product image</Label>
+                    <p className="text-sm text-muted-foreground">
+                        Upload a square photo for menus and receipts.
+                    </p>
+                </div>
+                <div className="grid gap-4 md:grid-cols-[minmax(200px,240px)_1fr] md:items-center">
+                    <div className="overflow-hidden rounded-lg border bg-muted/40">
+                        {preview ? (
+                            <img
+                                src={preview}
+                                alt="Product preview"
+                                className="h-48 w-full object-cover"
+                            />
+                        ) : (
+                            <div className="flex h-48 items-center justify-center text-sm text-muted-foreground">
+                                No image selected
+                            </div>
+                        )}
+                    </div>
+                    <div className="space-y-3">
+                        <Input
+                            id="image"
+                            name="image"
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            ref={fileInputRef}
+                            onChange={handleImageChange}
+                        />
+                        <div className="flex flex-wrap gap-3">
+                            <Button type="button" variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
+                                Choose image
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={handleRemoveImage}
+                                disabled={!preview}
+                            >
+                                Remove image
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+                <InputError message={errors.image} />
             </div>
 
             <div className="space-y-2 rounded-lg border border-dashed p-4">

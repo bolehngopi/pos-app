@@ -9,6 +9,7 @@ use App\Models\Product;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -64,7 +65,10 @@ class ProductController extends Controller
 
     public function store(ProductStoreRequest $request): RedirectResponse
     {
-        $product = Product::create($this->formatPayload($request));
+        $payload = $this->formatPayload($request);
+        $payload['image_path'] = $this->handleImageUpload($request);
+
+        $product = Product::create($payload);
 
         $this->syncVariants($product, $request->validated('variants') ?? []);
         $this->syncModifiers($product, $request->validated('modifiers') ?? []);
@@ -83,7 +87,10 @@ class ProductController extends Controller
 
     public function update(ProductUpdateRequest $request, Product $product): RedirectResponse
     {
-        $product->update($this->formatPayload($request));
+        $payload = $this->formatPayload($request);
+        $payload['image_path'] = $this->handleImageUpload($request, $product);
+
+        $product->update($payload);
 
         $this->syncVariants($product, $request->validated('variants') ?? []);
         $this->syncModifiers($product, $request->validated('modifiers') ?? []);
@@ -94,6 +101,10 @@ class ProductController extends Controller
 
     public function destroy(Product $product): RedirectResponse
     {
+        if ($product->image_path) {
+            Storage::disk('public')->delete($product->image_path);
+        }
+
         $product->delete();
 
         return redirect()->route('products.index')
@@ -109,9 +120,32 @@ class ProductController extends Controller
             ? (int) $data['stock_quantity']
             : 0;
         $data['category_id'] = (int) $data['category_id'];
-        unset($data['variants'], $data['modifiers']);
+        unset($data['variants'], $data['modifiers'], $data['image'], $data['remove_image']);
 
         return $data;
+    }
+
+    private function handleImageUpload(FormRequest $request, ?Product $product = null): ?string
+    {
+        $disk = 'public';
+
+        if ($request->boolean('remove_image')) {
+            if ($product?->image_path) {
+                Storage::disk($disk)->delete($product->image_path);
+            }
+
+            return null;
+        }
+
+        if ($request->hasFile('image')) {
+            if ($product?->image_path) {
+                Storage::disk($disk)->delete($product->image_path);
+            }
+
+            return $request->file('image')->store('products', $disk);
+        }
+
+        return $product?->image_path;
     }
 
     private function syncVariants(Product $product, array $variants): void

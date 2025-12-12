@@ -17,6 +17,7 @@ import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import { type FormEvent, useMemo } from 'react';
 import { ProductForm, type ProductFormData } from './product-form';
+import products from '@/routes/products';
 
 type EditProductPageProps = SharedData & {
     product: Product;
@@ -30,7 +31,7 @@ export default function EditProductPage() {
 
     const form = useForm<ProductFormData>({
         name: product.name ?? '',
-        category_id: product.category_id,
+        category_id: Number(product.category_id),
         price: String(product.price ?? ''),
         stock_quantity: String(product.stock_quantity ?? ''),
         description: product.description ?? '',
@@ -53,11 +54,15 @@ export default function EditProductPage() {
                     ? String(modifier.price)
                     : '',
             })) ?? [],
+        image: null,
+        remove_image: false,
     });
 
     const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        form.put(`/products/${product.id}`);
+        form.put(products.update(product.id), {
+            forceFormData: true,
+        });
     };
 
     const breadcrumbs: BreadcrumbItem[] = [
@@ -93,7 +98,11 @@ export default function EditProductPage() {
                             </CardDescription>
                         </CardHeader>
                         <CardContent>
-                            <ProductForm form={form} categories={categories} />
+                            <ProductForm
+                                form={form}
+                                categories={categories}
+                                initialImage={product.image ?? null}
+                            />
                         </CardContent>
                     </Card>
 

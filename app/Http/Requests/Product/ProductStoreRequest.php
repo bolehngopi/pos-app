@@ -16,6 +16,8 @@ class ProductStoreRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
+            'image' => ['nullable', 'image', 'max:5120'],
+            'remove_image' => ['nullable', 'boolean'],
             'price' => ['required', 'numeric', 'min:0'],
             'stock_quantity' => ['nullable', 'integer', 'min:0'],
             'category_id' => ['required', 'exists:categories,id'],
@@ -27,5 +29,29 @@ class ProductStoreRequest extends FormRequest
             'modifiers.*.name' => ['required_with:modifiers', 'string', 'max:255'],
             'modifiers.*.price' => ['nullable', 'numeric', 'min:0'],
         ];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('is_active')) {
+            $this->merge([
+                'is_active' => $this->castBoolean($this->input('is_active')),
+            ]);
+        }
+
+        if ($this->has('remove_image')) {
+            $this->merge([
+                'remove_image' => $this->castBoolean($this->input('remove_image')),
+            ]);
+        }
+    }
+
+    private function castBoolean(mixed $value): ?bool
+    {
+        if (is_bool($value)) {
+            return $value;
+        }
+
+        return filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
     }
 }

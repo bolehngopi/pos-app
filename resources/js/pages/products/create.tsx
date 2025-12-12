@@ -39,11 +39,15 @@ export default function CreateProductPage() {
         is_active: true,
         variants: [],
         modifiers: [],
+        image: null,
+        remove_image: false,
     });
 
     const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        form.post('/products');
+        form.post('/products', {
+            forceFormData: true,
+        });
     };
 
     return (
