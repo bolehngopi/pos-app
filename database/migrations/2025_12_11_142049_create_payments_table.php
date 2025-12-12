@@ -18,9 +18,9 @@ return new class extends Migration
                 ->constrained()
                 ->nullOnDelete();
 
-            $table->string('external_id');
-            $table->string('invoice_id')->nullable();
-            $table->string('reference_id')->nullable();
+            $table->string('external_id')->unique();
+            $table->string('invoice_id')->nullable()->index();
+            $table->string('reference_id')->nullable()->index();
             $table->string('customer_id')->nullable();
 
             $table->string('currency', 3)->default('IDR');
@@ -40,11 +40,6 @@ return new class extends Migration
             $table->string('failure_message')->nullable();
 
             $table->timestamps();
-
-            $table->unique(['provider', 'external_id']);
-            $table->index(['provider', 'status']);
-            $table->index(['invoice_id']);
-            $table->index(['reference_id']);
         });
     }
 
