@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\HppCalculatorController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PosCheckoutController;
 use App\Http\Controllers\PosController;
@@ -23,6 +24,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
+    Route::get('/hpp', HppCalculatorController::class)->name('hpp.index');
 });
 
 require __DIR__.'/settings.php';

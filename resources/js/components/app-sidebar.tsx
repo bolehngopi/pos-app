@@ -13,7 +13,7 @@ import {
 import { dashboard } from '@/routes';
 import { type NavItem } from '@/types';
 import { Link } from '@inertiajs/react';
-import { Boxes, LayoutGrid, Monitor, ReceiptText } from 'lucide-react';
+import { Boxes, Calculator, LayoutGrid, Monitor, ReceiptText } from 'lucide-react';
 import AppLogo from './app-logo';
 
 const mainNavItems: NavItem[] = [
@@ -31,6 +31,11 @@ const mainNavItems: NavItem[] = [
         title: 'Products',
         href: '/products',
         icon: Boxes,
+    },
+    {
+        title: 'HPP calculator',
+        href: '/hpp',
+        icon: Calculator,
     },
 ];
 
