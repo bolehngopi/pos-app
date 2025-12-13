@@ -60,7 +60,24 @@ export default function EditProductPage() {
     const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         const needsMultipart = form.data.image instanceof File;
-        form.put(`/products/${product.id}`, needsMultipart ? { forceFormData: true } : {});
+
+        if (needsMultipart) {
+            form.transform((data) => ({
+                ...data,
+                _method: 'put',
+            }));
+
+            form.post(`/products/${product.id}`, {
+                forceFormData: true,
+                onFinish: () => {
+                    form.transform((data) => data);
+                },
+            });
+
+            return;
+        }
+
+        form.put(`/products/${product.id}`);
     };
 
     const breadcrumbs: BreadcrumbItem[] = [

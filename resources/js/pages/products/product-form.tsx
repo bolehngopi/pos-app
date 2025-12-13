@@ -38,6 +38,7 @@ export type ProductFormData = {
     modifiers: ProductOptionFormValue[];
     image: File | null;
     remove_image: boolean;
+    _method?: string;
 };
 
 interface ProductFormProps {
