@@ -123,6 +123,9 @@ const PosInterface = () => {
         items: [],
     });
 
+    const { reset: resetCheckoutForm, setData: setCheckoutFormData } = checkoutForm;
+    const paymentMethodValue = checkoutForm.data.payment_method;
+
     const [cart, setCart] = useState<CartItem[]>([]);
     const [activeCategory, setActiveCategory] = useState<number | 'all'>('all');
     const [searchQuery, setSearchQuery] = useState('');
@@ -145,26 +148,26 @@ const PosInterface = () => {
             setIsReceiptOpen(true);
             setIsCheckoutOpen(false);
             setCart([]);
-            checkoutForm.reset('customer_name', 'customer_email', 'amount_paid');
-            checkoutForm.setData('payment_method', paymentMethodFallback);
+            resetCheckoutForm('customer_name', 'customer_email', 'amount_paid');
+            setCheckoutFormData('payment_method', paymentMethodFallback);
         }
-    }, [recentOrder, checkoutForm, paymentMethodFallback]);
+    }, [recentOrder, paymentMethodFallback, resetCheckoutForm, setCheckoutFormData]);
 
     useEffect(() => {
         if (!Object.keys(paymentMethods).length) {
             return;
         }
 
-        if (!paymentMethods[checkoutForm.data.payment_method]) {
-            checkoutForm.setData('payment_method', paymentMethodFallback);
+        if (!paymentMethods[paymentMethodValue]) {
+            setCheckoutFormData('payment_method', paymentMethodFallback);
         }
-    }, [paymentMethods, paymentMethodFallback, checkoutForm]);
+    }, [paymentMethods, paymentMethodFallback, paymentMethodValue, setCheckoutFormData]);
 
     useEffect(() => {
-        if (checkoutForm.data.payment_method !== paymentMethodFallback) {
-            checkoutForm.setData('payment_method', paymentMethodFallback);
+        if (paymentMethodValue !== paymentMethodFallback) {
+            setCheckoutFormData('payment_method', paymentMethodFallback);
         }
-    }, [paymentMethodFallback, checkoutForm]);
+    }, [paymentMethodFallback, paymentMethodValue, setCheckoutFormData]);
 
     useEffect(() => {
         setIsReceiptOpen(Boolean(recentOrder));

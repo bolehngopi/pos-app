@@ -30,28 +30,4 @@ class ProductUpdateRequest extends FormRequest
             'modifiers.*.price' => ['nullable', 'numeric', 'min:0'],
         ];
     }
-
-    protected function prepareForValidation(): void
-    {
-        if ($this->has('is_active')) {
-            $this->merge([
-                'is_active' => $this->castBoolean($this->input('is_active')),
-            ]);
-        }
-
-        if ($this->has('remove_image')) {
-            $this->merge([
-                'remove_image' => $this->castBoolean($this->input('remove_image')),
-            ]);
-        }
-    }
-
-    private function castBoolean(mixed $value): ?bool
-    {
-        if (is_bool($value)) {
-            return $value;
-        }
-
-        return filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
-    }
 }

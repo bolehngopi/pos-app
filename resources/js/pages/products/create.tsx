@@ -45,9 +45,8 @@ export default function CreateProductPage() {
 
     const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        form.post('/products', {
-            forceFormData: true,
-        });
+        const needsMultipart = form.data.image instanceof File;
+        form.post('/products', needsMultipart ? { forceFormData: true } : {});
     };
 
     return (
