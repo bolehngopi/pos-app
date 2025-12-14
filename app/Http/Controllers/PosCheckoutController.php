@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Concerns\ResolvesCustomerUser;
 use App\Enums\OrderStatusEnum;
 use App\Http\Requests\PosCheckoutRequest;
 use App\Models\Order;
@@ -13,6 +14,8 @@ use Illuminate\Validation\ValidationException;
 
 class PosCheckoutController extends Controller
 {
+    use ResolvesCustomerUser;
+
     public function __invoke(PosCheckoutRequest $request): RedirectResponse
     {
         $data = $request->validated();
@@ -102,14 +105,15 @@ class PosCheckoutController extends Controller
         $change = round($amountPaid - $total, 2);
 
         $cashierId = (int) $request->user()->id;
+        $customer = $this->resolveCustomerUser($data['customer_name'] ?? null, $data['customer_email'] ?? null);
 
-        $order = DB::transaction(function () use ($preparedItems, $data, $total, $cashierId) {
+        $order = DB::transaction(function () use ($preparedItems, $data, $total, $cashierId, $customer) {
             $order = Order::create([
             'cashier_id' => $cashierId,
-                'customer_id' => null,
+            'customer_id' => $customer?->id,
                 'reference_number' => $this->generateReferenceNumber(),
-                'customer_name' => $data['customer_name'] ?? null,
-                'customer_email' => $data['customer_email'] ?? null,
+                'customer_name' => $customer?->name ?? $data['customer_name'] ?? null,
+                'customer_email' => $customer?->email ?? $data['customer_email'] ?? null,
                 'total_amount' => $total,
                 'status' => OrderStatusEnum::COMPLETED->value,
             ]);
@@ -136,8 +140,8 @@ class PosCheckoutController extends Controller
             'amount_paid' => $amountPaid,
             'change' => $change,
             'payment_method' => $data['payment_method'],
-            'customer_name' => $data['customer_name'] ?? null,
-            'customer_email' => $data['customer_email'] ?? null,
+            'customer_name' => $customer?->name ?? $data['customer_name'] ?? null,
+            'customer_email' => $customer?->email ?? $data['customer_email'] ?? null,
             'placed_at' => now()->toIso8601String(),
             'items' => $preparedItems->map(fn (array $item) => [
                 'name' => $item['product']->name,
