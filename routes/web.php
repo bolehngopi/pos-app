@@ -17,6 +17,8 @@ Route::get('/', function () {
 })->name('home');
 
 Route::get('/self-order', [SelfOrderController::class, 'index'])->name('self-order.index');
+Route::post('/self-order/prepare', [SelfOrderController::class, 'prepare'])->name('self-order.prepare');
+Route::get('/self-order/checkout', [SelfOrderController::class, 'checkout'])->name('self-order.checkout');
 Route::post('/self-order', [SelfOrderController::class, 'store'])->name('self-order.store');
 
 Route::middleware(['auth', 'verified'])->group(function () {

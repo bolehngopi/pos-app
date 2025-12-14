@@ -16,6 +16,7 @@ class Order extends Model
         'customer_email',
         'total_amount',
         'status',
+        'notes',
     ];
 
     public function cashier()

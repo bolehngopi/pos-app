@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Concerns\ResolvesCustomerUser;
 use App\Enums\OrderStatusEnum;
+use App\Http\Requests\SelfOrderCartRequest;
 use App\Http\Requests\SelfOrderRequest;
 use App\Models\Category;
 use App\Models\Order;
@@ -31,13 +32,133 @@ class SelfOrderController extends Controller
         ]);
     }
 
+    public function prepare(SelfOrderCartRequest $request): RedirectResponse
+    {
+        $cart = $this->buildCartSnapshot(collect($request->validated()['items']));
+
+        session(['self_order_checkout' => $cart]);
+
+        return redirect()->route('self-order.checkout');
+    }
+
+    public function checkout(): Response
+    {
+        $cart = session('self_order_checkout');
+
+        if (! $cart || empty($cart['items'])) {
+            return redirect()
+                ->route('self-order.index')
+                ->with('error', 'Add menu items before opening checkout.');
+        }
+
+        return Inertia::render('self-order/checkout', [
+            'cart' => $cart,
+            'paymentMethods' => config('pos.payment_methods'),
+            'recentOrder' => session('recent_self_order'),
+        ]);
+    }
+
     public function store(SelfOrderRequest $request): RedirectResponse
     {
+        $cart = session('self_order_checkout');
+
+        if (! $cart || empty($cart['items'])) {
+            throw ValidationException::withMessages([
+                'items' => 'Your checkout session has expired. Please rebuild your order.',
+            ]);
+        }
+
         $data = $request->validated();
-        $cartItems = collect($data['items']);
+
+        $sessionItems = collect($cart['items']);
+        $sessionTokens = $sessionItems->pluck('token');
+        $itemNotes = collect($data['items'] ?? [])->keyBy('token');
+
+        $unknownTokens = $itemNotes->keys()->diff($sessionTokens);
+
+        if ($unknownTokens->isNotEmpty()) {
+            throw ValidationException::withMessages([
+                'items' => 'Your cart has changed. Please restart checkout.',
+            ]);
+        }
+
+        $preparedItems = $sessionItems->map(function (array $item) use ($itemNotes) {
+            $note = $itemNotes->get($item['token'])['note'] ?? null;
+            $note = filled($note) ? $note : null;
+
+            return array_merge($item, [
+                'note' => $note,
+            ]);
+        });
+
+        $subtotal = round($preparedItems->sum(fn (array $item) => $item['unit_price'] * $item['quantity']), 2);
+        $taxRate = $cart['tax_rate'] ?? (float) config('pos.tax_rate', 0.1);
+        $taxAmount = round($subtotal * $taxRate, 2);
+        $total = round($subtotal + $taxAmount, 2);
+
+        $customer = $this->resolveCustomerUser($data['customer_name'], $data['customer_email']);
+        $cashier = $this->resolveCashier();
+
+        $order = DB::transaction(function () use ($preparedItems, $data, $total, $customer, $cashier) {
+            $order = Order::create([
+                'cashier_id' => $cashier->id,
+                'customer_id' => $customer?->id,
+                'reference_number' => $this->generateReferenceNumber(),
+                'customer_name' => $customer?->name ?? $data['customer_name'],
+                'customer_email' => $customer?->email ?? $data['customer_email'],
+                'total_amount' => $total,
+                'status' => OrderStatusEnum::PENDING->value,
+                'notes' => $data['order_note'] ?? null,
+            ]);
+
+            $order->orderItems()->createMany(
+                $preparedItems->map(fn (array $item) => [
+                    'product_id' => $item['product_id'],
+                    'variant_id' => $item['variant_id'],
+                    'quantity' => $item['quantity'],
+                    'price' => $item['unit_price'],
+                    'modifiers' => $item['modifiers'],
+                    'notes' => $item['note'],
+                ])->all()
+            );
+
+            return $order;
+        });
+
+        session()->forget('self_order_checkout');
+
+        $receipt = [
+            'reference_number' => $order->reference_number,
+            'subtotal' => $subtotal,
+            'tax' => $taxAmount,
+            'tax_rate' => $taxRate,
+            'total' => $total,
+            'payment_method' => $data['payment_method'],
+            'customer_name' => $order->customer_name,
+            'customer_email' => $order->customer_email,
+            'placed_at' => now()->toIso8601String(),
+            'items' => $preparedItems->map(fn (array $item) => [
+                'name' => $item['name'],
+                'variant' => $item['variant'],
+                'modifiers' => $item['modifiers'],
+                'quantity' => $item['quantity'],
+                'unit_price' => $item['unit_price'],
+                'line_total' => round($item['unit_price'] * $item['quantity'], 2),
+            ])->values()->all(),
+        ];
+
+        return redirect()
+            ->route('self-order.index')
+            ->with('success', 'Order placed! Please keep the reference number for pickup.')
+            ->with('recent_self_order', $receipt);
+    }
+
+    protected function buildCartSnapshot($cartItems): array
+    {
+        $cartCollection = collect($cartItems);
         $taxRate = (float) config('pos.tax_rate', 0.1);
 
-        $productIds = $cartItems->pluck('product_id')->unique()->values();
+        $productIds = $cartCollection->pluck('product_id')->unique()->values();
         $products = Product::with([
             'variants:id,name,price,product_id',
             'modifiers:id,name,price,product_id',
@@ -49,7 +170,7 @@ class SelfOrderController extends Controller
             ]);
         }
 
-        $preparedItems = $cartItems->map(function (array $item, int $index) use ($products) {
+        $preparedItems = $cartCollection->map(function (array $item, int $index) use ($products) {
             $product = $products->get($item['product_id']);
 
             if (! $product) {
@@ -86,7 +207,6 @@ class SelfOrderController extends Controller
             return [
                 'product' => $product,
                 'variant' => $variant,
-                'modifiers' => $modifiers,
                 'modifier_payload' => $modifiers->map(fn ($modifier) => [
                     'id' => $modifier->id,
                     'name' => $modifier->name,
@@ -97,65 +217,37 @@ class SelfOrderController extends Controller
             ];
         });
 
-        $subtotal = $preparedItems->reduce(
-            fn (float $carry, array $item) => $carry + ($item['unit_price'] * $item['quantity']),
-            0.0
-        );
-
+        $subtotal = round($preparedItems->sum(fn (array $item) => $item['unit_price'] * $item['quantity']), 2);
         $taxAmount = round($subtotal * $taxRate, 2);
         $total = round($subtotal + $taxAmount, 2);
 
-        $customer = $this->resolveCustomerUser($data['customer_name'], $data['customer_email']);
-        $cashier = $this->resolveCashier();
+        $sessionItems = $preparedItems->map(function (array $item) {
+            $product = $item['product'];
+            $variant = $item['variant'];
 
-        $order = DB::transaction(function () use ($preparedItems, $data, $subtotal, $taxAmount, $total, $customer, $cashier) {
-            $order = Order::create([
-                'cashier_id' => $cashier->id,
-                'customer_id' => $customer?->id,
-                'reference_number' => $this->generateReferenceNumber(),
-                'customer_name' => $customer?->name ?? $data['customer_name'],
-                'customer_email' => $customer?->email ?? $data['customer_email'],
-                'total_amount' => $total,
-                'status' => OrderStatusEnum::PENDING->value,
-            ]);
-
-            $order->orderItems()->createMany(
-                $preparedItems->map(fn (array $item) => [
-                    'product_id' => $item['product']->id,
-                    'variant_id' => $item['variant']?->id,
-                    'quantity' => $item['quantity'],
-                    'price' => $item['unit_price'],
-                    'modifiers' => $item['modifier_payload'],
-                ])->all()
-            );
-
-            return $order;
-        });
-
-        $receipt = [
-            'reference_number' => $order->reference_number,
-            'subtotal' => $subtotal,
-            'tax' => $taxAmount,
-            'tax_rate' => $taxRate,
-            'total' => $total,
-            'payment_method' => $data['payment_method'],
-            'customer_name' => $order->customer_name,
-            'customer_email' => $order->customer_email,
-            'placed_at' => now()->toIso8601String(),
-            'items' => $preparedItems->map(fn (array $item) => [
-                'name' => $item['product']->name,
-                'variant' => $item['variant']?->name,
+            return [
+                'token' => (string) Str::uuid(),
+                'product_id' => $product->id,
+                'variant_id' => $variant?->id,
+                'name' => $product->name,
+                'variant' => $variant?->name,
+                'image' => $product->image_path
+                    ? asset('storage/' . $product->image_path)
+                    : null,
                 'modifiers' => $item['modifier_payload'],
                 'quantity' => $item['quantity'],
                 'unit_price' => $item['unit_price'],
                 'line_total' => round($item['unit_price'] * $item['quantity'], 2),
-            ])->values()->all(),
-        ];
+            ];
+        });
 
-        return redirect()
-            ->route('self-order.index')
-            ->with('success', 'Order placed! Please keep the reference number for pickup.')
-            ->with('recent_self_order', $receipt);
+        return [
+            'items' => $sessionItems->values()->all(),
+            'subtotal' => $subtotal,
+            'tax' => $taxAmount,
+            'total' => $total,
+            'tax_rate' => $taxRate,
+        ];
     }
 
     protected function categories()

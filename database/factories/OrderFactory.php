@@ -21,6 +21,7 @@ class OrderFactory extends Factory
             'reference_number' => 'POS-' . $this->faker->unique()->numerify('########'),
             'total_amount' => $this->faker->randomFloat(2, 10000, 250000),
             'status' => $this->faker->randomElement(OrderStatusEnum::values()),
+            'notes' => $this->faker->optional()->paragraph(),
         ];
     }
 }

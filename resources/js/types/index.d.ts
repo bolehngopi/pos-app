@@ -177,3 +177,24 @@ export interface PosReceipt {
     placed_at: string;
     items: PosReceiptItem[];
 }
+
+export interface SelfOrderCartItem {
+    token: string;
+    product_id: number;
+    variant_id?: number | null;
+    name: string;
+    variant?: string | null;
+    image?: string | null;
+    modifiers: PosReceiptItemModifier[];
+    quantity: number;
+    unit_price: number;
+    line_total: number;
+}
+
+export interface SelfOrderCartSnapshot {
+    items: SelfOrderCartItem[];
+    subtotal: number;
+    tax: number;
+    total: number;
+    tax_rate: number;
+}

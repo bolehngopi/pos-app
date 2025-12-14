@@ -25,6 +25,7 @@ class OrderItemFactory extends Factory
             'quantity' => $this->faker->numberBetween(1, 5),
             'price' => 0,
             'modifiers' => [],
+            'notes' => $this->faker->optional()->sentence(),
         ];
     }
 

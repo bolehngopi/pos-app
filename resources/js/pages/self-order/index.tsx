@@ -17,13 +17,6 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import {
@@ -45,7 +38,7 @@ import {
 } from '@/types';
 import { Head, useForm, usePage } from '@inertiajs/react';
 import { BadgeCheck, Minus, Plus, Search, ShoppingCart, Trash2 } from 'lucide-react';
-import { type FormEvent, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 const FALLBACK_IMAGE =
     'https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=800&q=80';
@@ -57,10 +50,7 @@ type CheckoutItemPayload = {
     modifiers: number[];
 };
 
-type CheckoutFormData = {
-    customer_name: string;
-    customer_email: string;
-    payment_method: string;
+type PrepareCheckoutFormData = {
     items: CheckoutItemPayload[];
 };
 
@@ -111,15 +101,8 @@ export default function SelfOrderPage() {
     const categories = props.categories ?? [];
     const products = props.products ?? [];
     const taxRate = props.taxRate ?? 0;
-    const paymentMethods = props.paymentMethods ?? {};
     const recentOrder = props.recentOrder ?? null;
-
-    const paymentFallback = Object.keys(paymentMethods)[0] ?? 'cash';
-
-    const checkoutForm = useForm<CheckoutFormData>({
-        customer_name: '',
-        customer_email: '',
-        payment_method: paymentFallback,
+    const prepareForm = useForm<PrepareCheckoutFormData>({
         items: [],
     });
 
@@ -274,9 +257,7 @@ export default function SelfOrderPage() {
     );
     const cartIsEmpty = totalItems === 0;
 
-    const handleCheckout = (event: FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
-
+    const handleCheckout = () => {
         if (!cart.length) {
             return;
         }
@@ -288,15 +269,14 @@ export default function SelfOrderPage() {
             modifiers: item.modifiers.map((modifier) => modifier.id),
         }));
 
-        checkoutForm.setData('items', payloadItems);
+        prepareForm.setData('items', payloadItems);
 
-        checkoutForm.post('/self-order', {
+        prepareForm.post('/self-order/prepare', {
             preserveScroll: true,
             onSuccess: () => {
                 setCart([]);
                 setIsCartOpen(false);
                 closeModal();
-                checkoutForm.reset('customer_name', 'customer_email');
             },
         });
     };
@@ -404,66 +384,24 @@ export default function SelfOrderPage() {
                     <span>Total</span>
                     <span>{formatCurrency(total)}</span>
                 </div>
-            </div>
-
-            <div className="grid gap-3 pt-2">
-                <div className="space-y-2">
-                    <Label htmlFor="customer_name">Your name</Label>
-                    <Input
-                        id="customer_name"
-                        placeholder="Alexandra"
-                        value={checkoutForm.data.customer_name}
-                        onChange={(event) =>
-                            checkoutForm.setData('customer_name', event.target.value)
-                        }
-                    />
-                    <InputError message={checkoutForm.errors.customer_name} />
-                </div>
-                <div className="space-y-2">
-                    <Label htmlFor="customer_email">Email</Label>
-                    <Input
-                        id="customer_email"
-                        type="email"
-                        placeholder="you@example.com"
-                        value={checkoutForm.data.customer_email}
-                        onChange={(event) =>
-                            checkoutForm.setData('customer_email', event.target.value)
-                        }
-                    />
-                    <InputError message={checkoutForm.errors.customer_email} />
-                </div>
-                <div className="space-y-2">
-                    <Label htmlFor="payment_method">Payment method</Label>
-                    <Select
-                        value={checkoutForm.data.payment_method}
-                        onValueChange={(value) => checkoutForm.setData('payment_method', value)}
-                    >
-                        <SelectTrigger id="payment_method">
-                            <SelectValue placeholder="Choose a method" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {Object.entries(paymentMethods).map(([key, label]) => (
-                                <SelectItem key={key} value={key}>
-                                    {label}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                    <InputError message={checkoutForm.errors.payment_method} />
-                </div>
+                <p className="text-xs text-muted-foreground">
+                    Payment details and notes are collected on the next step.
+                </p>
             </div>
 
             <Button
-                type="submit"
+                type="button"
                 className="w-full"
-                disabled={cartIsEmpty || checkoutForm.processing}
+                onClick={handleCheckout}
+                disabled={cartIsEmpty || prepareForm.processing}
             >
-                {checkoutForm.processing
-                    ? 'Sending order...'
+                {prepareForm.processing
+                    ? 'Preparing checkout...'
                     : cartIsEmpty
                         ? 'Add menu items'
-                        : `Place order · ${formatCurrency(total)}`}
+                        : `Review & checkout · ${formatCurrency(total)}`}
             </Button>
+            <InputError message={prepareForm.errors.items} />
         </>
     );
 
