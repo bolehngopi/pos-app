@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\UserRoleEnum;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -22,6 +23,7 @@ class User extends Authenticatable
         'username',
         'email',
         'password',
+        'role',
     ];
 
     /**
@@ -44,11 +46,32 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'role' => UserRoleEnum::class,
         ];
     }
 
     public function orders()
     {
         return $this->hasMany(Order::class, 'cashier_id');
+    }
+
+    public function scopeCashiers($query)
+    {
+        return $query->where('role', UserRoleEnum::CASHIER);
+    }
+
+    public function scopeCustomers($query)
+    {
+        return $query->where('role', UserRoleEnum::CUSTOMER);
+    }
+
+    public function isCashier(): bool
+    {
+        return $this->role === UserRoleEnum::CASHIER;
+    }
+
+    public function isCustomer(): bool
+    {
+        return $this->role === UserRoleEnum::CUSTOMER;
     }
 }

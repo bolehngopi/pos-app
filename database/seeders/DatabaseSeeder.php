@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Enums\UserRoleEnum;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
@@ -24,6 +25,7 @@ class DatabaseSeeder extends Seeder
                 'username' => 'testuser',
                 'password' => 'password',
                 'email_verified_at' => now(),
+                'role' => UserRoleEnum::CASHIER->value,
             ]
         );
 
