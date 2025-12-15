@@ -1,4 +1,5 @@
 import { AppContent } from '@/components/app-content';
+import { CheckoutSummaryCard } from '@/components/checkout-summary';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import {
@@ -17,7 +18,6 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { Separator } from '@/components/ui/separator';
 import { formatCurrency } from '@/lib/utils';
 import {
     type PosReceipt,
@@ -68,7 +68,10 @@ export default function SelfOrderCheckoutPage() {
         order_note: '',
         items: cartItems.map((item) => ({ token: item.token, note: '' })),
     });
-    const formErrors = checkoutForm.errors as Record<string, string | undefined>;
+    const formErrors = checkoutForm.errors as Record<
+        string,
+        string | undefined
+    >;
 
     const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -115,28 +118,40 @@ export default function SelfOrderCheckoutPage() {
         <>
             <Head title="Self order checkout" />
             <AppContent className="min-h-screen bg-muted/30 px-4 py-8 sm:px-6 lg:px-8">
-                <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 lg:flex-row lg:gap-10">
-                    <div className="flex-1 space-y-6">
+                <div className="mx-auto w-full max-w-6xl space-y-6 lg:space-y-8">
+                    <div className="space-y-6">
                         <div className="flex flex-col gap-4 text-center sm:flex-row sm:items-center sm:justify-between sm:text-left">
                             <div className="space-y-2">
-                                <p className="text-xs font-semibold uppercase tracking-[0.3em] text-amber-600">
+                                <p className="text-xs font-semibold tracking-[0.3em]uppercase">
                                     Checkout
                                 </p>
                                 <h1 className="text-3xl font-bold tracking-tight">
                                     Confirm your pick-up order
                                 </h1>
                                 <p className="text-sm text-muted-foreground">
-                                    Provide contact details, choose a payment method, and leave optional notes before submitting.
+                                    Provide contact details, choose a payment
+                                    method, and leave optional notes before
+                                    submitting.
                                 </p>
                             </div>
-                            <Button variant="outline" asChild className="justify-center">
-                                <Link href="/self-order" className="inline-flex items-center gap-2">
+                            <Button
+                                variant="outline"
+                                asChild
+                                className="justify-center"
+                            >
+                                <Link
+                                    href="/self-order"
+                                    className="inline-flex items-center gap-2"
+                                >
                                     <ArrowLeft size={16} /> Back to menu
                                 </Link>
                             </Button>
                         </div>
 
-                        <form className="space-y-6" onSubmit={handleSubmit}>
+                        <form
+                            className="space-y-6 lg:space-y-8"
+                            onSubmit={handleSubmit}
+                        >
                             <Card>
                                 <CardHeader>
                                     <CardTitle>Guest details</CardTitle>
@@ -275,8 +290,8 @@ export default function SelfOrderCheckoutPage() {
                                 </CardContent>
                             </Card>
 
-                            <div className="flex flex-col gap-6 lg:flex-row">
-                                <div className="flex-1 space-y-4">
+                            <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-8">
+                                <div className="min-w-0 space-y-4">
                                     <Card>
                                         <CardHeader>
                                             <CardTitle>Item notes</CardTitle>
@@ -290,7 +305,8 @@ export default function SelfOrderCheckoutPage() {
                                         <CardContent className="space-y-4">
                                             {cartItems.map((item, index) => {
                                                 const noteErrorKey = `items.${index}.note`;
-                                                const noteError = formErrors[noteErrorKey];
+                                                const noteError =
+                                                    formErrors[noteErrorKey];
 
                                                 return (
                                                     <div
@@ -311,7 +327,7 @@ export default function SelfOrderCheckoutPage() {
                                                                 />
                                                             </div>
                                                             <div className="flex-1">
-                                                                <div className="flex items-start justify-between gap-3">
+                                                                <div className="items-start justify-between gap-3 md:flex">
                                                                     <div>
                                                                         <p className="text-base font-semibold">
                                                                             {
@@ -356,39 +372,38 @@ export default function SelfOrderCheckoutPage() {
                                                                         </p>
                                                                     </div>
                                                                 </div>
-                                                                <div className="mt-3 space-y-2">
-                                                                    <Label
-                                                                        htmlFor={`note-${item.token}`}
-                                                                        className="text-xs font-semibold tracking-[0.2em] text-muted-foreground uppercase"
-                                                                    >
-                                                                        Item
-                                                                        note
-                                                                    </Label>
-                                                                    <textarea
-                                                                        id={`note-${item.token}`}
-                                                                        value={getItemNoteValue(
-                                                                            item.token,
-                                                                        )}
-                                                                        onChange={(
-                                                                            event,
-                                                                        ) =>
-                                                                            handleItemNoteChange(
-                                                                                item.token,
-                                                                                event
-                                                                                    .target
-                                                                                    .value,
-                                                                            )
-                                                                        }
-                                                                        placeholder="Add sweetness level, milk preference, etc."
-                                                                        className="min-h-20 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs focus-visible:ring-2 focus-visible:ring-ring/20 focus-visible:outline-none"
-                                                                    />
-                                                                    <InputError
-                                                                        message={
-                                                                            noteError
-                                                                        }
-                                                                    />
-                                                                </div>
                                                             </div>
+                                                        </div>
+                                                        <div className="mt-3 space-y-2">
+                                                            <Label
+                                                                htmlFor={`note-${item.token}`}
+                                                                className="text-xs font-semibold tracking-[0.2em] text-muted-foreground uppercase"
+                                                            >
+                                                                Item note
+                                                            </Label>
+                                                            <textarea
+                                                                id={`note-${item.token}`}
+                                                                value={getItemNoteValue(
+                                                                    item.token,
+                                                                )}
+                                                                onChange={(
+                                                                    event,
+                                                                ) =>
+                                                                    handleItemNoteChange(
+                                                                        item.token,
+                                                                        event
+                                                                            .target
+                                                                            .value,
+                                                                    )
+                                                                }
+                                                                placeholder="Add sweetness level, milk preference, etc."
+                                                                className="min-h-20 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs focus-visible:ring-2 focus-visible:ring-ring/20 focus-visible:outline-none"
+                                                            />
+                                                            <InputError
+                                                                message={
+                                                                    noteError
+                                                                }
+                                                            />
                                                         </div>
                                                     </div>
                                                 );
@@ -396,73 +411,15 @@ export default function SelfOrderCheckoutPage() {
                                         </CardContent>
                                     </Card>
                                 </div>
-
-                                <div className="w-full lg:max-w-sm">
-                                    <Card className="sticky top-6">
-                                        <CardHeader>
-                                            <CardTitle>Order summary</CardTitle>
-                                            <CardDescription>
-                                                Tax is calculated using your kiosk configuration and is due at pickup.
-                                            </CardDescription>
-                                        </CardHeader>
-                                        <CardContent className="space-y-4">
-                                            <div className="space-y-2 text-sm">
-                                                <div className="flex items-center justify-between">
-                                                    <span>Subtotal</span>
-                                                    <span>
-                                                        {formatCurrency(
-                                                            cart.subtotal,
-                                                        )}
-                                                    </span>
-                                                </div>
-                                                <div className="flex items-center justify-between">
-                                                    <span>
-                                                        Tax (
-                                                        {(
-                                                            cart.tax_rate * 100
-                                                        ).toFixed(1)}
-                                                        %)
-                                                    </span>
-                                                    <span>
-                                                        {formatCurrency(
-                                                            cart.tax,
-                                                        )}
-                                                    </span>
-                                                </div>
-                                                <Separator />
-                                                <div className="flex items-center justify-between text-base font-semibold">
-                                                    <span>Total</span>
-                                                    <span>
-                                                        {formatCurrency(
-                                                            cart.total,
-                                                        )}
-                                                    </span>
-                                                </div>
-                                            </div>
-                                            <InputError
-                                                message={
-                                                    checkoutForm.errors.items
-                                                }
-                                            />
-                                            <Button
-                                                type="submit"
-                                                className="w-full"
-                                                disabled={
-                                                    checkoutForm.processing
-                                                }
-                                            >
-                                                {checkoutForm.processing
-                                                    ? 'Placing order...'
-                                                    : `Place order · ${formatCurrency(cart.total)}`}
-                                            </Button>
-                                            <p className="text-xs text-muted-foreground">
-                                                You'll receive a confirmation on
-                                                screen right away. Please
-                                                present the reference number
-                                                when you arrive.
-                                            </p>
-                                        </CardContent>
-                                    </Card>
+                                <div className="w-full lg:pl-4">
+                                    <CheckoutSummaryCard
+                                        cart={cart}
+                                        processing={checkoutForm.processing}
+                                        lineItemError={
+                                            checkoutForm.errors.items
+                                        }
+                                        className="lg:sticky lg:top-6"
+                                    />
                                 </div>
                             </div>
                         </form>
