@@ -18,9 +18,13 @@ Route::get('/', function () {
 
 Route::get('/self-order', [SelfOrderController::class, 'index'])->name('self-order.index');
 Route::post('/self-order/prepare', [SelfOrderController::class, 'prepare'])->name('self-order.prepare');
-Route::get('/self-order/checkout', [SelfOrderController::class, 'checkout'])->name('self-order.checkout');
+Route::get('/self-order/checkout', [SelfOrderController::class, 'checkout'])
+    ->middleware('auth')
+    ->name('self-order.checkout');
 Route::get('/self-order/orders/{order:reference_number}', [SelfOrderController::class, 'show'])->name('self-order.orders.show');
-Route::post('/self-order', [SelfOrderController::class, 'store'])->name('self-order.store');
+Route::post('/self-order', [SelfOrderController::class, 'store'])
+    ->middleware('auth')
+    ->name('self-order.store');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', fn () => Inertia::render('dashboard/index'))->name('dashboard');

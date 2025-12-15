@@ -12,7 +12,7 @@ return new class extends Migration
         Schema::table('users', function (Blueprint $table) {
             if (! Schema::hasColumn('users', 'role')) {
                 $table->string('role')
-                    ->default(UserRoleEnum::CASHIER->value)
+                    ->default(UserRoleEnum::CUSTOMER->value)
                     ->after('remember_token');
             }
         });

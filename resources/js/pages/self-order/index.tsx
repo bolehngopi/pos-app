@@ -16,7 +16,6 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import {
@@ -102,6 +101,7 @@ export default function SelfOrderPage() {
     const products = props.products ?? [];
     const taxRate = props.taxRate ?? 0;
     const recentOrder = props.recentOrder ?? null;
+    const isAuthenticated = Boolean(props.auth?.user);
     const prepareForm = useForm<PrepareCheckoutFormData>({
         items: [],
     });
@@ -389,18 +389,34 @@ export default function SelfOrderPage() {
                 </p>
             </div>
 
-            <Button
-                type="button"
-                className="w-full"
-                onClick={handleCheckout}
-                disabled={cartIsEmpty || prepareForm.processing}
-            >
-                {prepareForm.processing
-                    ? 'Preparing checkout...'
-                    : cartIsEmpty
-                        ? 'Add menu items'
-                        : `Review & checkout · ${formatCurrency(total)}`}
-            </Button>
+            {isAuthenticated ? (
+                <Button
+                    type="button"
+                    className="w-full"
+                    onClick={handleCheckout}
+                    disabled={cartIsEmpty || prepareForm.processing}
+                >
+                    {prepareForm.processing
+                        ? 'Preparing checkout...'
+                        : cartIsEmpty
+                            ? 'Add menu items'
+                            : `Review & checkout · ${formatCurrency(total)}`}
+                </Button>
+            ) : (
+                <div className="space-y-2 text-sm">
+                    <p className="rounded-xl border border-dashed px-4 py-3 text-center">
+                        Login to finish checkout
+                    </p>
+                    <div className="flex gap-2">
+                        <Button asChild className="flex-1">
+                            <Link href="/login">Sign in</Link>
+                        </Button>
+                        <Button asChild variant="outline" className="flex-1">
+                            <Link href="/register">Create account</Link>
+                        </Button>
+                    </div>
+                </div>
+            )}
             <InputError message={prepareForm.errors.items} />
         </>
     );
@@ -414,9 +430,6 @@ export default function SelfOrderPage() {
                     <div className="p-6 shadow-sm backdrop-blur-sm transition-colors">
                         <div className="mb-6 flex flex-wrap items-start gap-4">
                             <div className="space-y-1">
-                                <p className="text-xs font-semibold uppercase tracking-[0.3em] text-amber-600">
-                                    Self order
-                                </p>
                                 <h1 className="text-2xl font-bold">Pick-up counter</h1>
                                 <p className="text-sm text-muted-foreground">
                                     Browse the live menu, customize drinks, and send tickets straight to the barista.
@@ -438,6 +451,27 @@ export default function SelfOrderPage() {
                                 </div>
                             </div>
                         </div>
+
+                        {!isAuthenticated ? (
+                            <div className="mt-4 rounded-2xl border border-dashed p-4 text-sm mb-4">
+                                <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+                                    <div>
+                                        <p className="text-base font-semibold">Login to finish checkout</p>
+                                        <p className="text-muted-foreground">
+                                            We’ll prompt you to sign in so your order details are saved securely.
+                                        </p>
+                                    </div>
+                                    <div className="flex flex-col gap-2 sm:flex-row">
+                                        <Button asChild className="flex-1">
+                                            <Link href="/login">Sign in</Link>
+                                        </Button>
+                                        <Button asChild variant="outline" className="flex-1">
+                                            <Link href="/register">Create account</Link>
+                                        </Button>
+                                    </div>
+                                </div>
+                            </div>
+                        ) : null}
 
                         <ScrollArea className="relative w-full whitespace-nowrap">
                             <div className="flex w-max space-x-2 p-1">

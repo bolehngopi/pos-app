@@ -14,8 +14,6 @@ use Illuminate\Validation\ValidationException;
 
 class PosCheckoutController extends Controller
 {
-    use ResolvesCustomerUser;
-
     public function __invoke(PosCheckoutRequest $request): RedirectResponse
     {
         $data = $request->validated();
@@ -38,7 +36,7 @@ class PosCheckoutController extends Controller
         $preparedItems = $cartItems->map(function (array $item, int $index) use ($products) {
             $product = $products->get($item['product_id']);
 
-            if (! $product) {
+            if (!$product) {
                 throw ValidationException::withMessages([
                     "items.$index.product_id" => 'Selected product is invalid.',
                 ]);
@@ -47,10 +45,10 @@ class PosCheckoutController extends Controller
             $quantity = (int) $item['quantity'];
 
             $variant = null;
-            if (! empty($item['variant_id'])) {
+            if (!empty($item['variant_id'])) {
                 $variant = $product->variants->firstWhere('id', $item['variant_id']);
 
-                if (! $variant) {
+                if (!$variant) {
                     throw ValidationException::withMessages([
                         "items.$index.variant_id" => 'Selected variant is no longer available for this product.',
                     ]);
@@ -70,14 +68,14 @@ class PosCheckoutController extends Controller
                 ]);
             }
 
-            $modifierTotal = $modifiers->sum(fn ($modifier) => (float) $modifier->price);
+            $modifierTotal = $modifiers->sum(fn($modifier) => (float) $modifier->price);
             $unitPrice = round((float) $product->price + ($variant ? (float) $variant->price : 0) + $modifierTotal, 2);
 
             return [
                 'product' => $product,
                 'variant' => $variant,
                 'modifiers' => $modifiers,
-                'modifier_payload' => $modifiers->map(fn ($modifier) => [
+                'modifier_payload' => $modifiers->map(fn($modifier) => [
                     'id' => $modifier->id,
                     'name' => $modifier->name,
                     'price' => (float) $modifier->price,
@@ -88,7 +86,7 @@ class PosCheckoutController extends Controller
         });
 
         $subtotal = $preparedItems->reduce(
-            fn (float $carry, array $item) => $carry + ($item['unit_price'] * $item['quantity']),
+            fn(float $carry, array $item) => $carry + ($item['unit_price'] * $item['quantity']),
             0.0
         );
 
@@ -105,21 +103,19 @@ class PosCheckoutController extends Controller
         $change = round($amountPaid - $total, 2);
 
         $cashierId = (int) $request->user()->id;
-        $customer = $this->resolveCustomerUser($data['customer_name'] ?? null, $data['customer_email'] ?? null);
 
-        $order = DB::transaction(function () use ($preparedItems, $data, $total, $cashierId, $customer) {
+        $order = DB::transaction(function () use ($preparedItems, $data, $total, $cashierId) {
             $order = Order::create([
-            'cashier_id' => $cashierId,
-            'customer_id' => $customer?->id,
+                'cashier_id' => $cashierId,
                 'reference_number' => $this->generateReferenceNumber(),
-                'customer_name' => $customer?->name ?? $data['customer_name'] ?? null,
-                'customer_email' => $customer?->email ?? $data['customer_email'] ?? null,
+                'customer_name' => $data['customer_name'] ?? null,
+                'customer_email' => $data['customer_email'] ?? null,
                 'total_amount' => $total,
                 'status' => OrderStatusEnum::COMPLETED->value,
             ]);
 
             $order->orderItems()->createMany(
-                $preparedItems->map(fn (array $item) => [
+                $preparedItems->map(fn(array $item) => [
                     'product_id' => $item['product']->id,
                     'variant_id' => $item['variant']?->id,
                     'quantity' => $item['quantity'],
@@ -143,7 +139,7 @@ class PosCheckoutController extends Controller
             'customer_name' => $customer?->name ?? $data['customer_name'] ?? null,
             'customer_email' => $customer?->email ?? $data['customer_email'] ?? null,
             'placed_at' => now()->toIso8601String(),
-            'items' => $preparedItems->map(fn (array $item) => [
+            'items' => $preparedItems->map(fn(array $item) => [
                 'name' => $item['product']->name,
                 'variant' => $item['variant']?->name,
                 'modifiers' => $item['modifier_payload'],

@@ -12,6 +12,7 @@ use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -20,8 +21,6 @@ use Inertia\Response;
 
 class SelfOrderController extends Controller
 {
-    use ResolvesCustomerUser;
-
     public function index(): Response
     {
         return Inertia::render('self-order/index', [
@@ -46,7 +45,7 @@ class SelfOrderController extends Controller
     {
         $cart = session('self_order_checkout');
 
-        if (! $cart || empty($cart['items'])) {
+        if (!$cart || empty($cart['items'])) {
             return redirect()
                 ->route('self-order.index')
                 ->with('error', 'Add menu items before opening checkout.');
@@ -63,7 +62,7 @@ class SelfOrderController extends Controller
     {
         $cart = session('self_order_checkout');
 
-        if (! $cart || empty($cart['items'])) {
+        if (!$cart || empty($cart['items'])) {
             throw ValidationException::withMessages([
                 'items' => 'Your checkout session has expired. Please rebuild your order.',
             ]);
@@ -92,17 +91,15 @@ class SelfOrderController extends Controller
             ]);
         });
 
-        $subtotal = round($preparedItems->sum(fn (array $item) => $item['unit_price'] * $item['quantity']), 2);
+        $subtotal = round($preparedItems->sum(fn(array $item) => $item['unit_price'] * $item['quantity']), 2);
         $taxRate = $cart['tax_rate'] ?? (float) config('pos.tax_rate', 0.1);
         $taxAmount = round($subtotal * $taxRate, 2);
         $total = round($subtotal + $taxAmount, 2);
 
-        $customer = $this->resolveCustomerUser($data['customer_name'], $data['customer_email']);
-        $cashier = $this->resolveCashier();
+        $customer = Auth::user();
 
-        $order = DB::transaction(function () use ($preparedItems, $data, $total, $customer, $cashier) {
+        $order = DB::transaction(function () use ($preparedItems, $data, $total, $customer) {
             $order = Order::create([
-                'cashier_id' => $cashier->id,
                 'customer_id' => $customer?->id,
                 'reference_number' => $this->generateReferenceNumber(),
                 'customer_name' => $customer?->name ?? $data['customer_name'],
@@ -113,7 +110,7 @@ class SelfOrderController extends Controller
             ]);
 
             $order->orderItems()->createMany(
-                $preparedItems->map(fn (array $item) => [
+                $preparedItems->map(fn(array $item) => [
                     'product_id' => $item['product_id'],
                     'variant_id' => $item['variant_id'],
                     'quantity' => $item['quantity'],
@@ -138,7 +135,7 @@ class SelfOrderController extends Controller
             'customer_name' => $order->customer_name,
             'customer_email' => $order->customer_email,
             'placed_at' => now()->toIso8601String(),
-            'items' => $preparedItems->map(fn (array $item) => [
+            'items' => $preparedItems->map(fn(array $item) => [
                 'name' => $item['name'],
                 'variant' => $item['variant'],
                 'modifiers' => $item['modifiers'],
@@ -186,7 +183,7 @@ class SelfOrderController extends Controller
             ];
         });
 
-        $subtotal = round($items->sum(fn (array $item) => $item['line_total']), 2);
+        $subtotal = round($items->sum(fn(array $item) => $item['line_total']), 2);
         $tax = round((float) $order->total_amount - $subtotal, 2);
         if ($tax < 0) {
             $tax = 0.0;
@@ -235,7 +232,7 @@ class SelfOrderController extends Controller
         $preparedItems = $cartCollection->map(function (array $item, int $index) use ($products) {
             $product = $products->get($item['product_id']);
 
-            if (! $product) {
+            if (!$product) {
                 throw ValidationException::withMessages([
                     "items.$index.product_id" => 'Selected product is invalid.',
                 ]);
@@ -244,10 +241,10 @@ class SelfOrderController extends Controller
             $quantity = (int) $item['quantity'];
 
             $variant = null;
-            if (! empty($item['variant_id'])) {
+            if (!empty($item['variant_id'])) {
                 $variant = $product->variants->firstWhere('id', $item['variant_id']);
 
-                if (! $variant) {
+                if (!$variant) {
                     throw ValidationException::withMessages([
                         "items.$index.variant_id" => 'Selected variant is not available for this product.',
                     ]);
@@ -263,13 +260,13 @@ class SelfOrderController extends Controller
                 ]);
             }
 
-            $modifierTotal = $modifiers->sum(fn ($modifier) => (float) $modifier->price);
+            $modifierTotal = $modifiers->sum(fn($modifier) => (float) $modifier->price);
             $unitPrice = round((float) $product->price + ($variant ? (float) $variant->price : 0) + $modifierTotal, 2);
 
             return [
                 'product' => $product,
                 'variant' => $variant,
-                'modifier_payload' => $modifiers->map(fn ($modifier) => [
+                'modifier_payload' => $modifiers->map(fn($modifier) => [
                     'id' => $modifier->id,
                     'name' => $modifier->name,
                     'price' => (float) $modifier->price,
@@ -279,7 +276,7 @@ class SelfOrderController extends Controller
             ];
         });
 
-        $subtotal = round($preparedItems->sum(fn (array $item) => $item['unit_price'] * $item['quantity']), 2);
+        $subtotal = round($preparedItems->sum(fn(array $item) => $item['unit_price'] * $item['quantity']), 2);
         $taxAmount = round($subtotal * $taxRate, 2);
         $total = round($subtotal + $taxAmount, 2);
 
@@ -382,7 +379,7 @@ class SelfOrderController extends Controller
     {
         $cashier = User::cashiers()->orderBy('id')->first();
 
-        if (! $cashier) {
+        if (!$cashier) {
             throw ValidationException::withMessages([
                 'items' => 'No cashier is available to assign this order. Please create a cashier account first.',
             ]);
