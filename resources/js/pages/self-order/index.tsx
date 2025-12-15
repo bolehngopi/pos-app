@@ -26,7 +26,7 @@ import {
     SheetTitle,
     SheetTrigger,
 } from '@/components/ui/sheet';
-import { formatCurrency } from '@/lib/utils';
+import { cn, formatCurrency } from '@/lib/utils';
 import {
     type Category,
     type Modifier,
@@ -58,6 +58,12 @@ type CartItem = {
     modifiers: Modifier[];
     unitPrice: number;
     qty: number;
+};
+
+type AuthPromptProps = {
+    layout?: 'stacked' | 'inline';
+    size?: 'default' | 'compact';
+    className?: string;
 };
 
 type SelfOrderPageProps = SharedData & {
@@ -98,6 +104,7 @@ export default function SelfOrderPage() {
     const taxRate = props.taxRate ?? 0;
     const recentOrder = props.recentOrder ?? null;
     const isAuthenticated = Boolean(props.auth?.user);
+    const isGuest = !isAuthenticated;
     const [prepareError, setPrepareError] = useState<string | null>(null);
     const [isPreparingCheckout, setIsPreparingCheckout] = useState(false);
 
@@ -252,6 +259,61 @@ export default function SelfOrderPage() {
     );
     const cartIsEmpty = totalItems === 0;
 
+    const AuthPrompt = ({ layout = 'stacked', size = 'default', className }: AuthPromptProps) => {
+        if (!isGuest) {
+            return null;
+        }
+
+        const isCompact = size === 'compact';
+
+        return (
+            <div
+                className={cn(
+                    'rounded-2xl border border-dashed border-amber-200 bg-amber-50/80 text-amber-900 shadow-[inset_0_1px_0_rgba(255,255,255,0.5)]',
+                    isCompact ? 'p-3 text-xs' : 'p-4 text-sm',
+                    className,
+                )}
+            >
+                <div
+                    className={cn(
+                        'flex gap-3',
+                        layout === 'inline'
+                            ? 'flex-col md:flex-row md:items-center md:justify-between'
+                            : 'flex-col',
+                    )}
+                >
+                    <div className={cn('space-y-1', isCompact ? 'text-xs' : 'text-sm')}>
+                        <p className={cn('font-semibold', isCompact ? 'text-sm' : 'text-base')}>
+                            Login to finish checkout
+                        </p>
+                        <p className="text-amber-900/80">
+                            We will save your ticket and send receipts to your inbox.
+                        </p>
+                    </div>
+                    <div
+                        className={cn(
+                            'flex gap-2',
+                            layout === 'inline'
+                                ? 'flex-col sm:flex-row sm:items-center sm:justify-end'
+                                : 'flex-col',
+                        )}
+                    >
+                        <Button asChild className="flex-1 min-w-[140px] bg-amber-600 text-white hover:bg-amber-700">
+                            <Link href="/login">Sign in</Link>
+                        </Button>
+                        <Button
+                            asChild
+                            variant="outline"
+                            className="flex-1 min-w-[140px] border-amber-200 bg-white text-amber-900 hover:bg-amber-100"
+                        >
+                            <Link href="/register">Create account</Link>
+                        </Button>
+                    </div>
+                </div>
+            </div>
+        );
+    };
+
     const handleCheckout = () => {
         if (!cart.length || isPreparingCheckout) {
             return;
@@ -278,11 +340,11 @@ export default function SelfOrderPage() {
                     closeModal();
                 },
                 onError: (errors) => {
-                    const message = errors.items;
-                    if (typeof message === 'string') {
-                        setPrepareError(message);
-                    } else if (Array.isArray(message) && message.length) {
-                        setPrepareError(message[0]);
+                    const rawError = (errors?.items ?? null) as unknown;
+                    if (typeof rawError === 'string') {
+                        setPrepareError(rawError);
+                    } else if (Array.isArray(rawError) && rawError.length > 0) {
+                        setPrepareError(String(rawError[0] ?? ''));
                     } else {
                         setPrepareError('Unable to prepare checkout. Please try again.');
                     }
@@ -311,9 +373,9 @@ export default function SelfOrderPage() {
             cart.map((item) => (
                 <Card
                     key={item.cartItemId}
-                    className="flex-row items-center gap-3 rounded-2xl border p-3"
+                    className="flex flex-col gap-3 rounded-2xl border p-3 sm:flex-row sm:items-center"
                 >
-                    <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl">
+                    <div className="h-28 w-full overflow-hidden rounded-xl sm:h-16 sm:w-16 sm:shrink-0">
                         <img
                             src={getImage(item.image, item.productId)}
                             alt={item.name}
@@ -321,7 +383,7 @@ export default function SelfOrderPage() {
                         />
                     </div>
                     <div className="min-w-0 flex-1">
-                        <div className="flex items-start justify-between">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
                             <CardTitle className="truncate pr-2 text-base font-semibold">
                                 {item.name}
                             </CardTitle>
@@ -340,7 +402,7 @@ export default function SelfOrderPage() {
                             ))}
                         </div>
                     </div>
-                    <div className="ml-2 flex flex-col items-end justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-3 sm:ml-2 sm:flex-col sm:items-end sm:gap-2">
                         <Button
                             type="button"
                             variant="ghost"
@@ -356,7 +418,7 @@ export default function SelfOrderPage() {
                                 type="button"
                                 variant="ghost"
                                 size="icon"
-                                className="size-7"
+                                className="size-8 sm:size-7"
                                 onClick={() => updateQuantity(item.cartItemId, -1)}
                             >
                                 <Minus size={12} />
@@ -369,7 +431,7 @@ export default function SelfOrderPage() {
                                 type="button"
                                 variant="ghost"
                                 size="icon"
-                                className="size-7"
+                                className="size-8 sm:size-7"
                                 onClick={() => updateQuantity(item.cartItemId, 1)}
                             >
                                 <Plus size={12} />
@@ -416,19 +478,7 @@ export default function SelfOrderPage() {
                             : `Review & checkout · ${formatCurrency(total)}`}
                 </Button>
             ) : (
-                <div className="space-y-2 text-sm">
-                    <p className="rounded-xl border border-dashed px-4 py-3 text-center">
-                        Login to finish checkout
-                    </p>
-                    <div className="flex gap-2">
-                        <Button asChild className="flex-1">
-                            <Link href="/login">Sign in</Link>
-                        </Button>
-                        <Button asChild variant="outline" className="flex-1">
-                            <Link href="/register">Create account</Link>
-                        </Button>
-                    </div>
-                </div>
+                <AuthPrompt size="compact" />
             )}
             <InputError message={prepareError ?? undefined} />
         </>
@@ -438,17 +488,20 @@ export default function SelfOrderPage() {
         <>
             <Head title="Self order" />
 
-            <AppContent className="flex min-h-screen flex-col gap-6 pb-28 lg:grid lg:grid-cols-8 lg:gap-8 lg:overflow-hidden lg:pb-0">
+            <AppContent className="flex min-h-screen flex-col gap-6 px-4 pb-28 sm:px-6 lg:grid lg:grid-cols-8 lg:gap-8 lg:overflow-hidden lg:px-8 lg:pb-0">
                 <div className="flex min-h-screen flex-col gap-4 lg:col-span-6 lg:h-dvh">
                     <div className="p-6 shadow-sm backdrop-blur-sm transition-colors">
-                        <div className="mb-6 flex flex-wrap items-start gap-4">
-                            <div className="space-y-1">
-                                <h1 className="text-2xl font-bold">Pick-up counter</h1>
+                        <div className="mb-6 flex flex-col gap-4 text-center lg:flex-row lg:items-center lg:justify-between lg:text-left">
+                            <div className="space-y-2">
+                                <p className="text-xs font-semibold uppercase tracking-[0.3em] text-amber-600">
+                                    Self order
+                                </p>
+                                <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Pick-up counter</h1>
                                 <p className="text-sm text-muted-foreground">
                                     Browse the live menu, customize drinks, and send tickets straight to the barista.
                                 </p>
                             </div>
-                            <div className="ml-auto w-full max-w-md">
+                            <div className="w-full lg:ml-auto lg:max-w-md">
                                 <div className="relative">
                                     <Search
                                         className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
@@ -465,26 +518,7 @@ export default function SelfOrderPage() {
                             </div>
                         </div>
 
-                        {!isAuthenticated ? (
-                            <div className="mt-4 rounded-2xl border border-dashed p-4 text-sm mb-4">
-                                <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-                                    <div>
-                                        <p className="text-base font-semibold">Login to finish checkout</p>
-                                        <p className="text-muted-foreground">
-                                            We’ll prompt you to sign in so your order details are saved securely.
-                                        </p>
-                                    </div>
-                                    <div className="flex flex-col gap-2 sm:flex-row">
-                                        <Button asChild className="flex-1">
-                                            <Link href="/login">Sign in</Link>
-                                        </Button>
-                                        <Button asChild variant="outline" className="flex-1">
-                                            <Link href="/register">Create account</Link>
-                                        </Button>
-                                    </div>
-                                </div>
-                            </div>
-                        ) : null}
+                        <AuthPrompt layout="inline" className="mt-4" />
 
                         <ScrollArea className="relative w-full whitespace-nowrap">
                             <div className="flex w-max space-x-2 p-1">
@@ -533,7 +567,7 @@ export default function SelfOrderPage() {
                                 </p>
                             </div>
                         ) : (
-                            <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                            <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                                 {filteredProducts.map((product) => (
                                     <div
                                         key={product.id}
@@ -626,7 +660,7 @@ export default function SelfOrderPage() {
                     </SheetTrigger>
                     <SheetContent
                         side="bottom"
-                        className="h-[85vh] max-h-[95vh] rounded-t-3xl border-none p-0 lg:hidden"
+                        className="flex h-[85vh] max-h-[95vh] flex-col rounded-t-3xl border-none p-0 lg:hidden"
                     >
                         <SheetHeader className="border-b bg-muted/40 p-4 text-left">
                             <SheetTitle>Current order</SheetTitle>
@@ -634,9 +668,9 @@ export default function SelfOrderPage() {
                                 Review the items before sending the ticket to the counter.
                             </SheetDescription>
                         </SheetHeader>
-                        <form className="flex h-full flex-col" onSubmit={handleCheckout}>
+                        <form className="flex h-full flex-col overflow-hidden" onSubmit={handleCheckout}>
                             <div className="flex-1 space-y-3 overflow-y-auto p-4">{renderCartItems()}</div>
-                            <div className="space-y-4 border-t bg-background p-4">
+                            <div className="shrink-0 space-y-4 border-t bg-background p-4 shadow-[0_-8px_20px_rgba(15,23,42,0.15)]">
                                 <CheckoutFields />
                             </div>
                         </form>

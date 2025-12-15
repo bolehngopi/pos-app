@@ -68,6 +68,7 @@ export default function SelfOrderCheckoutPage() {
         order_note: '',
         items: cartItems.map((item) => ({ token: item.token, note: '' })),
     });
+    const formErrors = checkoutForm.errors as Record<string, string | undefined>;
 
     const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -113,28 +114,23 @@ export default function SelfOrderCheckoutPage() {
     return (
         <>
             <Head title="Self order checkout" />
-            <AppContent className="min-h-screen bg-muted/30">
-                <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 py-8 lg:flex-row">
+            <AppContent className="min-h-screen bg-muted/30 px-4 py-8 sm:px-6 lg:px-8">
+                <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 lg:flex-row lg:gap-10">
                     <div className="flex-1 space-y-6">
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                            <div>
-                                <p className="text-xs font-semibold tracking-[0.3em] text-amber-600 uppercase">
+                        <div className="flex flex-col gap-4 text-center sm:flex-row sm:items-center sm:justify-between sm:text-left">
+                            <div className="space-y-2">
+                                <p className="text-xs font-semibold uppercase tracking-[0.3em] text-amber-600">
                                     Checkout
                                 </p>
-                                <h1 className="text-2xl font-bold">
+                                <h1 className="text-3xl font-bold tracking-tight">
                                     Confirm your pick-up order
                                 </h1>
                                 <p className="text-sm text-muted-foreground">
-                                    Provide contact details, choose a payment
-                                    method, and leave optional notes before
-                                    submitting.
+                                    Provide contact details, choose a payment method, and leave optional notes before submitting.
                                 </p>
                             </div>
-                            <Button variant="outline" asChild>
-                                <Link
-                                    href="/self-order"
-                                    className="inline-flex items-center gap-2"
-                                >
+                            <Button variant="outline" asChild className="justify-center">
+                                <Link href="/self-order" className="inline-flex items-center gap-2">
                                     <ArrowLeft size={16} /> Back to menu
                                 </Link>
                             </Button>
@@ -294,10 +290,7 @@ export default function SelfOrderCheckoutPage() {
                                         <CardContent className="space-y-4">
                                             {cartItems.map((item, index) => {
                                                 const noteErrorKey = `items.${index}.note`;
-                                                const noteError =
-                                                    checkoutForm.errors[
-                                                        noteErrorKey
-                                                    ];
+                                                const noteError = formErrors[noteErrorKey];
 
                                                 return (
                                                     <div
@@ -408,7 +401,9 @@ export default function SelfOrderCheckoutPage() {
                                     <Card className="sticky top-6">
                                         <CardHeader>
                                             <CardTitle>Order summary</CardTitle>
-                                            <CardDescription></CardDescription>
+                                            <CardDescription>
+                                                Tax is calculated using your kiosk configuration and is due at pickup.
+                                            </CardDescription>
                                         </CardHeader>
                                         <CardContent className="space-y-4">
                                             <div className="space-y-2 text-sm">
