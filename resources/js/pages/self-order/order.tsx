@@ -74,17 +74,21 @@ export default function SelfOrderOrderPage() {
     return (
         <>
             <Head title={`Order ${order.reference_number}`} />
-            <AppContent className="min-h-screen bg-muted/40">
-                <div className="mx-auto flex max-w-4xl flex-col gap-6 py-10">
-                    <div className="space-y-3 text-center">
-                        <p className="text-xs font-semibold uppercase tracking-[0.3em]">
-                            Order #{order.reference_number}
-                        </p>
-                        <h1 className="text-3xl font-bold">Your pickup ticket</h1>
+            <AppContent className="min-h-screen bg-muted/40 px-4 py-10 sm:px-6 lg:px-8">
+                <div className="mx-auto w-full max-w-5xl space-y-8 lg:space-y-10">
+                    <div className="space-y-4 text-center lg:text-left">
+                        <div>
+                            <p className="text-xs font-semibold uppercase tracking-[0.3em] text-muted-foreground">
+                                Order #{order.reference_number}
+                            </p>
+                            <h1 className="mt-2 text-3xl font-bold leading-tight sm:text-4xl">
+                                Your pickup ticket
+                            </h1>
+                        </div>
                         <p className="text-sm text-muted-foreground">
                             Show this screen at the counter so we can match your reference number.
                         </p>
-                        <div className="flex flex-wrap items-center justify-center gap-3 text-sm">
+                        <div className="flex flex-wrap items-center justify-center gap-3 text-sm lg:justify-start">
                             <Badge variant="secondary">
                                 {statusLabelMap[order.status] ?? order.status}
                             </Badge>
@@ -94,128 +98,137 @@ export default function SelfOrderOrderPage() {
                         </div>
                     </div>
 
-                    <div className="grid gap-5 lg:grid-cols-2">
-                        <Card>
-                            <CardHeader>
-                                <CardTitle>Guest & payment</CardTitle>
-                                <CardDescription>Contact details help us confirm ownership of the ticket.</CardDescription>
-                            </CardHeader>
-                            <CardContent className="space-y-3 text-sm">
-                                <div className="flex items-center justify-between">
-                                    <span>Name</span>
-                                    <span className="font-medium">{order.customer_name ?? 'Walk-in guest'}</span>
-                                </div>
-                                <div className="flex items-center justify-between">
-                                    <span>Email</span>
-                                    <span className="text-right text-muted-foreground">
-                                        {order.customer_email ?? 'Not provided'}
-                                    </span>
-                                </div>
-                                <Separator />
-                                <div className="flex items-center justify-between">
-                                    <span>Payment</span>
-                                    <span className="font-medium">{paymentMethod}</span>
-                                </div>
-                            </CardContent>
-                        </Card>
+                    <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_360px] lg:items-start lg:gap-8">
+                        <div className="space-y-6">
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle>Guest & payment</CardTitle>
+                                    <CardDescription>
+                                        Contact details help us confirm ownership of the ticket.
+                                    </CardDescription>
+                                </CardHeader>
+                                <CardContent className="space-y-3 text-sm">
+                                    <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                                        <span className="text-muted-foreground">Name</span>
+                                        <span className="font-medium">{order.customer_name ?? 'Walk-in guest'}</span>
+                                    </div>
+                                    <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                                        <span className="text-muted-foreground">Email</span>
+                                        <span className="text-sm font-medium text-muted-foreground">
+                                            {order.customer_email ?? 'Not provided'}
+                                        </span>
+                                    </div>
+                                    <Separator />
+                                    <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                                        <span className="text-muted-foreground">Payment</span>
+                                        <span className="font-medium">{paymentMethod}</span>
+                                    </div>
+                                </CardContent>
+                            </Card>
 
-                        <Card>
-                            <CardHeader>
-                                <CardTitle>Order total</CardTitle>
-                                <CardDescription>Taxes are estimated based on kiosk configuration.</CardDescription>
-                            </CardHeader>
-                            <CardContent className="space-y-3 text-sm">
-                                <div className="flex items-center justify-between">
-                                    <span>Subtotal</span>
-                                    <span>{formatCurrency(summary.subtotal)}</span>
-                                </div>
-                                <div className="flex items-center justify-between">
-                                    <span>Tax</span>
-                                    <span>{formatCurrency(summary.tax)}</span>
-                                </div>
-                                <Separator />
-                                <div className="flex items-center justify-between text-base font-semibold">
-                                    <span>Total due</span>
-                                    <span>{formatCurrency(summary.total)}</span>
-                                </div>
-                            </CardContent>
-                        </Card>
-                    </div>
+                            {order.notes ? (
+                                <Card>
+                                    <CardHeader>
+                                        <CardTitle>Order note</CardTitle>
+                                        <CardDescription>We will route this note to the barista.</CardDescription>
+                                    </CardHeader>
+                                    <CardContent>
+                                        <p className="text-sm text-muted-foreground">{order.notes}</p>
+                                    </CardContent>
+                                </Card>
+                            ) : null}
 
-                    {order.notes ? (
-                        <Card>
-                            <CardHeader>
-                                <CardTitle>Order note</CardTitle>
-                                <CardDescription>We will route this note to the barista.</CardDescription>
-                            </CardHeader>
-                            <CardContent>
-                                <p className="text-sm text-muted-foreground">{order.notes}</p>
-                            </CardContent>
-                        </Card>
-                    ) : null}
-
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Items ordered</CardTitle>
-                            <CardDescription>Each drink and pastry in this ticket.</CardDescription>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                            {items.length === 0 ? (
-                                <p className="text-center text-sm text-muted-foreground">
-                                    No items recorded for this order.
-                                </p>
-                            ) : (
-                                items.map((item) => (
-                                    <div
-                                        key={item.id}
-                                        className="flex flex-col gap-4 rounded-2xl border bg-background/60 p-4 md:flex-row"
-                                    >
-                                        <div className="h-24 w-full overflow-hidden rounded-xl md:h-32 md:w-32">
-                                            <img
-                                                src={getImage(item.image, item.id)}
-                                                alt={item.name}
-                                                className="h-full w-full object-cover"
-                                            />
-                                        </div>
-                                        <div className="flex-1 space-y-2">
-                                            <div className="flex flex-wrap items-start justify-between gap-3">
-                                                <div>
-                                                    <p className="text-base font-semibold">{item.name}</p>
-                                                    {item.variant ? (
-                                                        <p className="text-xs text-muted-foreground">{item.variant}</p>
-                                                    ) : null}
-                                                    {item.modifiers.length ? (
-                                                        <p className="text-xs text-muted-foreground">
-                                                            {item.modifiers.map((modifier) => modifier.name).join(' · ')}
-                                                        </p>
-                                                    ) : null}
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle>Items ordered</CardTitle>
+                                    <CardDescription>Each drink and pastry in this ticket.</CardDescription>
+                                </CardHeader>
+                                <CardContent className="space-y-4">
+                                    {items.length === 0 ? (
+                                        <p className="text-center text-sm text-muted-foreground">
+                                            No items recorded for this order.
+                                        </p>
+                                    ) : (
+                                        items.map((item) => (
+                                            <div
+                                                key={item.id}
+                                                className="flex flex-col gap-4 rounded-2xl border bg-background/60 p-4 md:flex-row"
+                                            >
+                                                <div className="h-24 w-full overflow-hidden rounded-xl sm:h-28 md:h-32 md:w-32">
+                                                    <img
+                                                        src={getImage(item.image, item.id)}
+                                                        alt={item.name}
+                                                        className="h-full w-full object-cover"
+                                                    />
                                                 </div>
-                                                <div className="text-right text-sm font-semibold">
-                                                    <p className="text-xs uppercase tracking-[0.3em] text-muted-foreground">
-                                                        Qty {item.quantity}
-                                                    </p>
-                                                    <p>{formatCurrency(item.line_total)}</p>
+                                                <div className="flex-1 space-y-2">
+                                                    <div className="flex flex-wrap items-start justify-between gap-3">
+                                                        <div>
+                                                            <p className="text-base font-semibold">{item.name}</p>
+                                                            {item.variant ? (
+                                                                <p className="text-xs text-muted-foreground">{item.variant}</p>
+                                                            ) : null}
+                                                            {item.modifiers.length ? (
+                                                                <p className="text-xs text-muted-foreground">
+                                                                    {item.modifiers.map((modifier) => modifier.name).join(' · ')}
+                                                                </p>
+                                                            ) : null}
+                                                        </div>
+                                                        <div className="text-right text-sm font-semibold">
+                                                            <p className="text-xs uppercase tracking-[0.3em] text-muted-foreground">
+                                                                Qty {item.quantity}
+                                                            </p>
+                                                            <p>{formatCurrency(item.line_total)}</p>
+                                                        </div>
+                                                    </div>
+                                                    {item.notes ? (
+                                                        <div className="rounded-xl bg-muted/60 p-3 text-xs text-muted-foreground">
+                                                            <span className="text-xs font-semibold uppercase tracking-[0.2em] text-foreground">
+                                                                Item note:
+                                                            </span>{' '}
+                                                            {item.notes}
+                                                        </div>
+                                                    ) : null}
                                                 </div>
                                             </div>
-                                            {item.notes ? (
-                                                <div className="rounded-xl bg-muted/60 p-3 text-xs text-muted-foreground">
-                                                    <span className="font-semibold uppercase tracking-[0.2em] text-xs text-foreground">
-                                                        Item note:
-                                                    </span>{' '}
-                                                    {item.notes}
-                                                </div>
-                                            ) : null}
+                                        ))
+                                    )}
+                                </CardContent>
+                            </Card>
+                        </div>
+
+                        <div className="space-y-5 lg:sticky lg:top-6">
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle>Order total</CardTitle>
+                                    <CardDescription>Taxes are estimated.</CardDescription>
+                                </CardHeader>
+                                <CardContent className="space-y-4 text-sm">
+                                    <div className="space-y-2">
+                                        <div className="flex items-center justify-between">
+                                            <span>Subtotal</span>
+                                            <span>{formatCurrency(summary.subtotal)}</span>
+                                        </div>
+                                        <div className="flex items-center justify-between">
+                                            <span>Tax</span>
+                                            <span>{formatCurrency(summary.tax)}</span>
+                                        </div>
+                                        <Separator />
+                                        <div className="flex items-center justify-between text-base font-semibold">
+                                            <span>Total due</span>
+                                            <span>{formatCurrency(summary.total)}</span>
                                         </div>
                                     </div>
-                                ))
-                            )}
-                        </CardContent>
-                    </Card>
+                                    <p className="text-xs text-muted-foreground">
+                                        Keep this page open so we can confirm the ticket number at pickup.
+                                    </p>
+                                </CardContent>
+                            </Card>
 
-                    <div className="flex flex-col gap-3">
-                        <Button asChild size="lg">
-                            <Link href="/self-order">Start a new order</Link>
-                        </Button>
+                            <Button asChild size="lg" className="w-full">
+                                <Link href="/self-order">Start a new order</Link>
+                            </Button>
+                        </div>
                     </div>
                 </div>
             </AppContent>
