@@ -22,6 +22,8 @@ Route::get('/self-order/checkout', [SelfOrderController::class, 'checkout'])
     ->middleware('auth')
     ->name('self-order.checkout');
 Route::get('/self-order/orders/{order:reference_number}', [SelfOrderController::class, 'show'])->name('self-order.orders.show');
+Route::get('/self-order/orders/{order:reference_number}/receipt', [SelfOrderController::class, 'downloadReceipt'])
+    ->name('self-order.orders.receipt');
 Route::post('/self-order', [SelfOrderController::class, 'store'])
     ->middleware('auth')
     ->name('self-order.store');

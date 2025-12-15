@@ -10,10 +10,12 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\User;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -152,63 +154,38 @@ class SelfOrderController extends Controller
 
     public function show(Order $order): Response
     {
-        $order->loadMissing([
-            'orderItems.product:id,name,image_path,description',
-            'orderItems.variant:id,name',
-        ]);
-
-        $items = $order->orderItems->map(function (OrderItem $item) {
-            $product = $item->product;
-            $variant = $item->variant;
-
-            return [
-                'id' => $item->id,
-                'name' => $product?->name ?? 'Menu item',
-                'variant' => $variant?->name,
-                'image' => $product?->image_path
-                    ? asset('storage/' . $product->image_path)
-                    : null,
-                'quantity' => $item->quantity,
-                'unit_price' => (float) $item->price,
-                'line_total' => round((float) $item->price * $item->quantity, 2),
-                'modifiers' => collect($item->modifiers ?? [])->map(function ($modifier) {
-                    return [
-                        'id' => $modifier['id'] ?? null,
-                        'name' => $modifier['name'] ?? 'Custom option',
-                        'price' => (float) ($modifier['price'] ?? 0),
-                    ];
-                })->values()->all(),
-                'notes' => $item->notes,
-            ];
-        });
-
-        $subtotal = round($items->sum(fn(array $item) => $item['line_total']), 2);
-        $tax = round((float) $order->total_amount - $subtotal, 2);
-        if ($tax < 0) {
-            $tax = 0.0;
-        }
-
+        $orderPayload = $this->transformOrder($order);
         $recentOrder = session('recent_self_order');
 
         return Inertia::render('self-order/order', [
-            'order' => [
-                'reference_number' => $order->reference_number,
-                'status' => $order->status,
-                'customer_name' => $order->customer_name,
-                'customer_email' => $order->customer_email,
-                'notes' => $order->notes,
-                'total_amount' => (float) $order->total_amount,
-                'created_at' => $order->created_at?->toIso8601String(),
-                'items' => $items->values()->all(),
-                'summary' => [
-                    'subtotal' => $subtotal,
-                    'tax' => $tax,
-                    'total' => (float) $order->total_amount,
-                ],
-            ],
+            'order' => $orderPayload,
             'paymentMethod' => $recentOrder['payment_method'] ?? null,
             'recentOrder' => $recentOrder,
         ]);
+    }
+
+    public function downloadReceipt(Order $order)
+    {
+        $orderPayload = $this->transformOrder($order);
+        $recentOrder = session('recent_self_order');
+        $paymentMethod = $recentOrder['payment_method'] ?? 'Pay at pickup';
+        $placedAt = $orderPayload['created_at']
+            ? Carbon::parse($orderPayload['created_at'])
+                ->timezone(config('app.timezone'))
+                ->format('M d, Y h:i A')
+            : null;
+        $statusLabel = $this->statusLabel($orderPayload['status']);
+
+        $pdf = Pdf::loadView('pdf.self-order-receipt', [
+            'order' => $orderPayload,
+            'items' => $orderPayload['items'],
+            'summary' => $orderPayload['summary'],
+            'paymentMethod' => $paymentMethod,
+            'placedAt' => $placedAt,
+            'statusLabel' => $statusLabel,
+        ])->setPaper('a4');
+
+        return $pdf->download('receipt-' . $orderPayload['reference_number'] . '.pdf');
     }
 
     protected function buildCartSnapshot($cartItems): array
@@ -394,5 +371,70 @@ class SelfOrderController extends Controller
         } while (Order::where('reference_number', $reference)->exists());
 
         return $reference;
+    }
+
+    protected function transformOrder(Order $order): array
+    {
+        $order->loadMissing([
+            'orderItems.product:id,name,image_path,description',
+            'orderItems.variant:id,name',
+        ]);
+
+        $items = $order->orderItems->map(function (OrderItem $item) {
+            $product = $item->product;
+            $variant = $item->variant;
+
+            return [
+                'id' => $item->id,
+                'name' => $product?->name ?? 'Menu item',
+                'variant' => $variant?->name,
+                'image' => $product?->image_path
+                    ? asset('storage/' . $product->image_path)
+                    : null,
+                'quantity' => $item->quantity,
+                'unit_price' => (float) $item->price,
+                'line_total' => round((float) $item->price * $item->quantity, 2),
+                'modifiers' => collect($item->modifiers ?? [])->map(function ($modifier) {
+                    return [
+                        'id' => $modifier['id'] ?? null,
+                        'name' => $modifier['name'] ?? 'Custom option',
+                        'price' => (float) ($modifier['price'] ?? 0),
+                    ];
+                })->values()->all(),
+                'notes' => $item->notes,
+            ];
+        });
+
+        $subtotal = round($items->sum(fn(array $item) => $item['line_total']), 2);
+        $tax = round((float) $order->total_amount - $subtotal, 2);
+        if ($tax < 0) {
+            $tax = 0.0;
+        }
+
+        return [
+            'reference_number' => $order->reference_number,
+            'status' => $order->status,
+            'customer_name' => $order->customer_name,
+            'customer_email' => $order->customer_email,
+            'notes' => $order->notes,
+            'total_amount' => (float) $order->total_amount,
+            'created_at' => $order->created_at?->toIso8601String(),
+            'items' => $items->values()->all(),
+            'summary' => [
+                'subtotal' => $subtotal,
+                'tax' => $tax,
+                'total' => (float) $order->total_amount,
+            ],
+        ];
+    }
+
+    protected function statusLabel(string $status): string
+    {
+        return [
+            OrderStatusEnum::PENDING->value => 'Brewing',
+            OrderStatusEnum::COMPLETED->value => 'Ready for pickup',
+            OrderStatusEnum::CANCELED->value => 'Canceled',
+            'refunded' => 'Refunded',
+        ][$status] ?? ucfirst($status);
     }
 }

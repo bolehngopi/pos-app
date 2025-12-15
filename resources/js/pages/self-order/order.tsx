@@ -11,7 +11,7 @@ const FALLBACK_IMAGE =
     'https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=800&q=80';
 
 const statusLabelMap: Record<string, string> = {
-    pending: 'Brewing',
+    pending: 'Pending',
     completed: 'Ready for pickup',
     canceled: 'Canceled',
     refunded: 'Refunded',
@@ -70,6 +70,7 @@ export default function SelfOrderOrderPage() {
     const summary = order.summary;
     const paymentMethod = props.paymentMethod ?? 'Pay at pickup';
     const placedAt = formatDateTime(order.created_at);
+    const receiptDownloadUrl = `/self-order/orders/${order.reference_number}/receipt`;
 
     return (
         <>
@@ -197,7 +198,7 @@ export default function SelfOrderOrderPage() {
                             </Card>
                         </div>
 
-                        <div className="space-y-5 lg:sticky lg:top-6">
+                        <div className="space-y-4 lg:sticky lg:top-6">
                             <Card>
                                 <CardHeader>
                                     <CardTitle>Order total</CardTitle>
@@ -224,7 +225,15 @@ export default function SelfOrderOrderPage() {
                                     </p>
                                 </CardContent>
                             </Card>
-
+                            <Button asChild variant="secondary" className="w-full">
+                                <a
+                                    href={receiptDownloadUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                >
+                                    Download receipt (PDF)
+                                </a>
+                            </Button>
                             <Button asChild size="lg" className="w-full">
                                 <Link href="/self-order">Start a new order</Link>
                             </Button>
