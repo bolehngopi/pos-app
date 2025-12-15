@@ -1,12 +1,9 @@
 import { AppContent } from '@/components/app-content';
-import InputError from '@/components/input-error';
+import { AuthPrompt } from '@/components/auth-prompt';
+import { CartItems } from '@/components/cart-items';
+import { CheckoutFields } from '@/components/checkout-fields';
 import { Button } from '@/components/ui/button';
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardTitle,
-} from '@/components/ui/card';
+import { CardContent } from '@/components/ui/card';
 import {
     Dialog,
     DialogContent,
@@ -26,8 +23,9 @@ import {
     SheetTitle,
     SheetTrigger,
 } from '@/components/ui/sheet';
-import { cn, formatCurrency } from '@/lib/utils';
+import { formatCurrency } from '@/lib/utils';
 import {
+    CartItem,
     type Category,
     type Modifier,
     type PosReceipt,
@@ -36,14 +34,7 @@ import {
     type Variant,
 } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import {
-    BadgeCheck,
-    Minus,
-    Plus,
-    Search,
-    ShoppingCart,
-    Trash2,
-} from 'lucide-react';
+import { BadgeCheck, Plus, Search, ShoppingCart } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 const FALLBACK_IMAGE =
@@ -54,23 +45,6 @@ type CheckoutItemPayload = {
     variant_id: number | null;
     quantity: number;
     modifiers: number[];
-};
-
-type CartItem = {
-    cartItemId: string;
-    productId: number;
-    name: string;
-    image?: string | null;
-    variant?: Variant | null;
-    modifiers: Modifier[];
-    unitPrice: number;
-    qty: number;
-};
-
-type AuthPromptProps = {
-    layout?: 'stacked' | 'inline';
-    size?: 'default' | 'compact';
-    className?: string;
 };
 
 type SelfOrderPageProps = SharedData & {
@@ -292,79 +266,6 @@ export default function SelfOrderPage() {
     );
     const cartIsEmpty = totalItems === 0;
 
-    const AuthPrompt = ({
-        layout = 'stacked',
-        size = 'default',
-        className,
-    }: AuthPromptProps) => {
-        if (!isGuest) {
-            return null;
-        }
-
-        const isCompact = size === 'compact';
-
-        return (
-            <div
-                className={cn(
-                    'rounded-2xl border border-dashed border-amber-200 bg-amber-50/80 text-amber-900 shadow-[inset_0_1px_0_rgba(255,255,255,0.5)]',
-                    isCompact ? 'p-3 text-xs' : 'p-4 text-sm',
-                    className,
-                )}
-            >
-                <div
-                    className={cn(
-                        'flex gap-3',
-                        layout === 'inline'
-                            ? 'flex-col md:flex-row md:items-center md:justify-between'
-                            : 'flex-col',
-                    )}
-                >
-                    <div
-                        className={cn(
-                            'space-y-1',
-                            isCompact ? 'text-xs' : 'text-sm',
-                        )}
-                    >
-                        <p
-                            className={cn(
-                                'font-semibold',
-                                isCompact ? 'text-sm' : 'text-base',
-                            )}
-                        >
-                            Login to finish checkout
-                        </p>
-                        <p className="text-amber-900/80">
-                            We will save your ticket and send receipts to your
-                            inbox.
-                        </p>
-                    </div>
-                    <div
-                        className={cn(
-                            'flex gap-2',
-                            layout === 'inline'
-                                ? 'flex-col sm:flex-row sm:items-center sm:justify-end'
-                                : 'flex-col',
-                        )}
-                    >
-                        <Button
-                            asChild
-                            className="min-w-[140px] flex-1 bg-amber-600 text-white hover:bg-amber-700"
-                        >
-                            <Link href="/login">Sign in</Link>
-                        </Button>
-                        <Button
-                            asChild
-                            variant="outline"
-                            className="min-w-[140px] flex-1 border-amber-200 bg-white text-amber-900 hover:bg-amber-100"
-                        >
-                            <Link href="/register">Create account</Link>
-                        </Button>
-                    </div>
-                </div>
-            </div>
-        );
-    };
-
     const handleCheckout = () => {
         if (!cart.length || isPreparingCheckout) {
             return;
@@ -411,144 +312,6 @@ export default function SelfOrderPage() {
 
     const receiptItems = recentOrder?.items ?? [];
 
-    const renderCartItems = () =>
-        cartIsEmpty ? (
-            <Card className="items-center justify-center border-dashed text-center">
-                <CardContent className="flex flex-col items-center gap-2 p-8">
-                    <ShoppingCart size={48} className="opacity-80" />
-                    <CardTitle className="text-base text-slate-600">
-                        No items yet
-                    </CardTitle>
-                    <CardDescription>
-                        Tap menu items to start building your order.
-                    </CardDescription>
-                </CardContent>
-            </Card>
-        ) : (
-            cart.map((item) => (
-                <Card
-                    key={item.cartItemId}
-                    className="flex flex-col gap-3 rounded-2xl border p-3 sm:flex-row sm:items-center"
-                >
-                    <div className="h-28 w-full overflow-hidden rounded-xl sm:h-16 sm:w-16 sm:shrink-0">
-                        <img
-                            src={getImage(item.image, item.productId)}
-                            alt={item.name}
-                            className="h-full w-full object-cover"
-                        />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                            <CardTitle className="truncate pr-2 text-base font-semibold">
-                                {item.name}
-                            </CardTitle>
-                            <span className="text-sm font-bold">
-                                {formatCurrency(item.unitPrice * item.qty)}
-                            </span>
-                        </div>
-                        <div className="mt-1 text-xs text-muted-foreground">
-                            {item.variant && (
-                                <span className="block">
-                                    • {item.variant.name}
-                                </span>
-                            )}
-                            {item.modifiers.map((modifier) => (
-                                <span key={modifier.id} className="block">
-                                    • + {modifier.name}
-                                </span>
-                            ))}
-                        </div>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-between gap-3 sm:ml-2 sm:flex-col sm:items-end sm:gap-2">
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="text-destructive hover:text-destructive"
-                            onClick={() => removeItem(item.cartItemId)}
-                        >
-                            <Trash2 size={14} />
-                            <span className="sr-only">Remove {item.name}</span>
-                        </Button>
-                        <div className="inline-flex overflow-hidden rounded-md border bg-background">
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className="size-8 sm:size-7"
-                                onClick={() =>
-                                    updateQuantity(item.cartItemId, -1)
-                                }
-                            >
-                                <Minus size={12} />
-                                <span className="sr-only">
-                                    Decrease {item.name}
-                                </span>
-                            </Button>
-                            <span className="flex w-8 items-center justify-center text-sm">
-                                {item.qty}
-                            </span>
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className="size-8 sm:size-7"
-                                onClick={() =>
-                                    updateQuantity(item.cartItemId, 1)
-                                }
-                            >
-                                <Plus size={12} />
-                                <span className="sr-only">
-                                    Increase {item.name}
-                                </span>
-                            </Button>
-                        </div>
-                    </div>
-                </Card>
-            ))
-        );
-
-    const CheckoutFields = () => (
-        <>
-            <div className="space-y-2 text-sm">
-                <div className="flex items-center justify-between">
-                    <span>Subtotal</span>
-                    <span>{formatCurrency(cartSubtotal)}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                    <span>Tax ({(taxRate * 100).toFixed(1)}%)</span>
-                    <span>{formatCurrency(tax)}</span>
-                </div>
-                <Separator />
-                <div className="flex items-center justify-between text-base font-semibold">
-                    <span>Total</span>
-                    <span>{formatCurrency(total)}</span>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                    Payment details and notes are collected on the next step.
-                </p>
-            </div>
-
-            {isAuthenticated ? (
-                <Button
-                    type="button"
-                    className="w-full"
-                    onClick={handleCheckout}
-                    disabled={cartIsEmpty || isPreparingCheckout}
-                >
-                    {isPreparingCheckout
-                        ? 'Preparing checkout...'
-                        : cartIsEmpty
-                          ? 'Add menu items'
-                          : `Review & checkout · ${formatCurrency(total)}`}
-                </Button>
-            ) : (
-                <AuthPrompt size="compact" />
-            )}
-            <InputError message={prepareError ?? undefined} />
-        </>
-    );
-
     return (
         <>
             <Head title="Self order" />
@@ -588,7 +351,7 @@ export default function SelfOrderPage() {
                             </div>
                         </div>
 
-                        <AuthPrompt layout="inline" className="mt-4" />
+                        <AuthPrompt isGuest={isGuest} layout="inline" className="mt-4" />
 
                         <ScrollArea className="relative w-full whitespace-nowrap">
                             <div className="flex w-max space-x-2 p-1">
@@ -733,10 +496,25 @@ export default function SelfOrderPage() {
                         onSubmit={handleCheckout}
                     >
                         <div className="flex-1 space-y-3 overflow-y-auto p-4">
-                            {renderCartItems()}
+                            <CartItems
+                                cart={cart}
+                                onRemove={removeItem}
+                                onQuantityChange={updateQuantity}
+                                getImage={getImage}
+                            />
                         </div>
                         <div className="space-y-4 border-t bg-background p-6">
-                            <CheckoutFields />
+                            <CheckoutFields
+                                cartSubtotal={cartSubtotal}
+                                taxRate={taxRate}
+                                tax={tax}
+                                total={total}
+                                cartIsEmpty={cartIsEmpty}
+                                isAuthenticated={isAuthenticated}
+                                isPreparingCheckout={isPreparingCheckout}
+                                onCheckout={handleCheckout}
+                                prepareError={prepareError}
+                            />
                         </div>
                     </form>
                 </div>
@@ -782,10 +560,25 @@ export default function SelfOrderPage() {
                             onSubmit={handleCheckout}
                         >
                             <div className="flex-1 space-y-3 overflow-y-auto p-4">
-                                {renderCartItems()}
+                                <CartItems
+                                    cart={cart}
+                                    onRemove={removeItem}
+                                    onQuantityChange={updateQuantity}
+                                    getImage={getImage}
+                                />
                             </div>
                             <div className="shrink-0 space-y-4 border-t bg-background p-4 shadow-[0_-8px_20px_rgba(15,23,42,0.15)]">
-                                <CheckoutFields />
+                                <CheckoutFields
+                                    cartSubtotal={cartSubtotal}
+                                    taxRate={taxRate}
+                                    tax={tax}
+                                    total={total}
+                                    cartIsEmpty={cartIsEmpty}
+                                    isAuthenticated={isAuthenticated}
+                                    isPreparingCheckout={isPreparingCheckout}
+                                    onCheckout={handleCheckout}
+                                    prepareError={prepareError}
+                                />
                             </div>
                         </form>
                     </SheetContent>

@@ -77,7 +77,7 @@ export default function SelfOrderOrderPage() {
             <AppContent className="min-h-screen bg-muted/40">
                 <div className="mx-auto flex max-w-4xl flex-col gap-6 py-10">
                     <div className="space-y-3 text-center">
-                        <p className="text-xs font-semibold uppercase tracking-[0.3em] text-amber-600">
+                        <p className="text-xs font-semibold uppercase tracking-[0.3em]">
                             Order #{order.reference_number}
                         </p>
                         <h1 className="text-3xl font-bold">Your pickup ticket</h1>
@@ -135,7 +135,7 @@ export default function SelfOrderOrderPage() {
                                 </div>
                                 <Separator />
                                 <div className="flex items-center justify-between text-base font-semibold">
-                                    <span>Total due at pickup</span>
+                                    <span>Total due</span>
                                     <span>{formatCurrency(summary.total)}</span>
                                 </div>
                             </CardContent>
@@ -212,13 +212,10 @@ export default function SelfOrderOrderPage() {
                         </CardContent>
                     </Card>
 
-                    <div className="flex flex-col gap-3 text-center">
-                        <Button asChild size="lg" className="w-full justify-center md:w-auto md:self-center">
+                    <div className="flex flex-col gap-3">
+                        <Button asChild size="lg">
                             <Link href="/self-order">Start a new order</Link>
                         </Button>
-                        <p className="text-xs text-muted-foreground">
-                            Need help? Show this reference number to any team member and we can assist you.
-                        </p>
                     </div>
                 </div>
             </AppContent>

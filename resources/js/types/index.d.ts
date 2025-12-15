@@ -198,3 +198,14 @@ export interface SelfOrderCartSnapshot {
     total: number;
     tax_rate: number;
 }
+
+export type CartItem = {
+    cartItemId: string;
+    productId: number;
+    name: string;
+    image?: string | null;
+    variant?: Variant | null;
+    modifiers: Modifier[];
+    unitPrice: number;
+    qty: number;
+};
