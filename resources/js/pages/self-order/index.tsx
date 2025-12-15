@@ -351,7 +351,11 @@ export default function SelfOrderPage() {
                             </div>
                         </div>
 
-                        <AuthPrompt isGuest={isGuest} layout="inline" className="mt-4" />
+                        <AuthPrompt
+                            isGuest={isGuest}
+                            layout="inline"
+                            className="mt-4"
+                        />
 
                         <ScrollArea className="relative w-full whitespace-nowrap">
                             <div className="flex w-max space-x-2 p-1">
