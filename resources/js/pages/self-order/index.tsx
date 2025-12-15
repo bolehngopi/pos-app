@@ -36,7 +36,7 @@ import {
     type SharedData,
     type Variant,
 } from '@/types';
-import { Head, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { BadgeCheck, Minus, Plus, Search, ShoppingCart, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -748,6 +748,13 @@ export default function SelfOrderPage() {
                                     </div>
                                 ))}
                             </div>
+                            {recentOrder.reference_number ? (
+                                <Button asChild className="w-full">
+                                    <Link href={`/self-order/orders/${recentOrder.reference_number}`}>
+                                        View full order
+                                    </Link>
+                                </Button>
+                            ) : null}
                         </div>
                     )}
                 </DialogContent>

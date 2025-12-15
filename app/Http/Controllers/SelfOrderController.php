@@ -8,6 +8,7 @@ use App\Http\Requests\SelfOrderCartRequest;
 use App\Http\Requests\SelfOrderRequest;
 use App\Models\Category;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -41,7 +42,7 @@ class SelfOrderController extends Controller
         return redirect()->route('self-order.checkout');
     }
 
-    public function checkout(): Response
+    public function checkout(): Response|RedirectResponse
     {
         $cart = session('self_order_checkout');
 
@@ -148,9 +149,70 @@ class SelfOrderController extends Controller
         ];
 
         return redirect()
-            ->route('self-order.index')
+            ->route('self-order.orders.show', ['order' => $order->reference_number])
             ->with('success', 'Order placed! Please keep the reference number for pickup.')
             ->with('recent_self_order', $receipt);
+    }
+
+    public function show(Order $order): Response
+    {
+        $order->loadMissing([
+            'orderItems.product:id,name,image_path,description',
+            'orderItems.variant:id,name',
+        ]);
+
+        $items = $order->orderItems->map(function (OrderItem $item) {
+            $product = $item->product;
+            $variant = $item->variant;
+
+            return [
+                'id' => $item->id,
+                'name' => $product?->name ?? 'Menu item',
+                'variant' => $variant?->name,
+                'image' => $product?->image_path
+                    ? asset('storage/' . $product->image_path)
+                    : null,
+                'quantity' => $item->quantity,
+                'unit_price' => (float) $item->price,
+                'line_total' => round((float) $item->price * $item->quantity, 2),
+                'modifiers' => collect($item->modifiers ?? [])->map(function ($modifier) {
+                    return [
+                        'id' => $modifier['id'] ?? null,
+                        'name' => $modifier['name'] ?? 'Custom option',
+                        'price' => (float) ($modifier['price'] ?? 0),
+                    ];
+                })->values()->all(),
+                'notes' => $item->notes,
+            ];
+        });
+
+        $subtotal = round($items->sum(fn (array $item) => $item['line_total']), 2);
+        $tax = round((float) $order->total_amount - $subtotal, 2);
+        if ($tax < 0) {
+            $tax = 0.0;
+        }
+
+        $recentOrder = session('recent_self_order');
+
+        return Inertia::render('self-order/order', [
+            'order' => [
+                'reference_number' => $order->reference_number,
+                'status' => $order->status,
+                'customer_name' => $order->customer_name,
+                'customer_email' => $order->customer_email,
+                'notes' => $order->notes,
+                'total_amount' => (float) $order->total_amount,
+                'created_at' => $order->created_at?->toIso8601String(),
+                'items' => $items->values()->all(),
+                'summary' => [
+                    'subtotal' => $subtotal,
+                    'tax' => $tax,
+                    'total' => (float) $order->total_amount,
+                ],
+            ],
+            'paymentMethod' => $recentOrder['payment_method'] ?? null,
+            'recentOrder' => $recentOrder,
+        ]);
     }
 
     protected function buildCartSnapshot($cartItems): array
