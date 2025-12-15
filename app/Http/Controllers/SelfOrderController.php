@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Concerns\ResolvesCustomerUser;
 use App\Enums\OrderStatusEnum;
 use App\Http\Requests\SelfOrderCartRequest;
 use App\Http\Requests\SelfOrderRequest;

@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Concerns\ResolvesCustomerUser;
 use App\Enums\OrderStatusEnum;
 use App\Http\Requests\PosCheckoutRequest;
 use App\Models\Order;
