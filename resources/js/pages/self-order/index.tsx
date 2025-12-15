@@ -35,7 +35,7 @@ import {
     type SharedData,
     type Variant,
 } from '@/types';
-import { Head, Link, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { BadgeCheck, Minus, Plus, Search, ShoppingCart, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -47,10 +47,6 @@ type CheckoutItemPayload = {
     variant_id: number | null;
     quantity: number;
     modifiers: number[];
-};
-
-type PrepareCheckoutFormData = {
-    items: CheckoutItemPayload[];
 };
 
 type CartItem = {
@@ -102,9 +98,8 @@ export default function SelfOrderPage() {
     const taxRate = props.taxRate ?? 0;
     const recentOrder = props.recentOrder ?? null;
     const isAuthenticated = Boolean(props.auth?.user);
-    const prepareForm = useForm<PrepareCheckoutFormData>({
-        items: [],
-    });
+    const [prepareError, setPrepareError] = useState<string | null>(null);
+    const [isPreparingCheckout, setIsPreparingCheckout] = useState(false);
 
     const [cart, setCart] = useState<CartItem[]>([]);
     const [activeCategory, setActiveCategory] = useState<number | 'all'>('all');
@@ -258,7 +253,7 @@ export default function SelfOrderPage() {
     const cartIsEmpty = totalItems === 0;
 
     const handleCheckout = () => {
-        if (!cart.length) {
+        if (!cart.length || isPreparingCheckout) {
             return;
         }
 
@@ -269,16 +264,34 @@ export default function SelfOrderPage() {
             modifiers: item.modifiers.map((modifier) => modifier.id),
         }));
 
-        prepareForm.setData('items', payloadItems);
+        setPrepareError(null);
+        setIsPreparingCheckout(true);
 
-        prepareForm.post('/self-order/prepare', {
-            preserveScroll: true,
-            onSuccess: () => {
-                setCart([]);
-                setIsCartOpen(false);
-                closeModal();
+        router.post(
+            '/self-order/prepare',
+            { items: payloadItems },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setCart([]);
+                    setIsCartOpen(false);
+                    closeModal();
+                },
+                onError: (errors) => {
+                    const message = errors.items;
+                    if (typeof message === 'string') {
+                        setPrepareError(message);
+                    } else if (Array.isArray(message) && message.length) {
+                        setPrepareError(message[0]);
+                    } else {
+                        setPrepareError('Unable to prepare checkout. Please try again.');
+                    }
+                },
+                onFinish: () => {
+                    setIsPreparingCheckout(false);
+                },
             },
-        });
+        );
     };
 
     const receiptItems = recentOrder?.items ?? [];
@@ -394,9 +407,9 @@ export default function SelfOrderPage() {
                     type="button"
                     className="w-full"
                     onClick={handleCheckout}
-                    disabled={cartIsEmpty || prepareForm.processing}
+                    disabled={cartIsEmpty || isPreparingCheckout}
                 >
-                    {prepareForm.processing
+                    {isPreparingCheckout
                         ? 'Preparing checkout...'
                         : cartIsEmpty
                             ? 'Add menu items'
@@ -417,7 +430,7 @@ export default function SelfOrderPage() {
                     </div>
                 </div>
             )}
-            <InputError message={prepareForm.errors.items} />
+            <InputError message={prepareError ?? undefined} />
         </>
     );
 
