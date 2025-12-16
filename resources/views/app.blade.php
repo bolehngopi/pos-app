@@ -47,7 +47,7 @@
     @inertiaHead
 </head>
 
-<body class="font-[Plus_Jakarta_Sans] antialiased">
+<body class="font-[Plus_Jakarta_Sans] antialiased overflow-hidden">
     @inertia
 </body>
 
