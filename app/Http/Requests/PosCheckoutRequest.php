@@ -19,8 +19,10 @@ class PosCheckoutRequest extends FormRequest
         return [
             'customer_name' => ['nullable', 'string', 'max:255'],
             'customer_email' => ['nullable', 'email', 'max:255'],
-            'payment_method' => ['required', 'string', Rule::in($paymentMethods)],
-            'amount_paid' => ['required', 'numeric', 'min:0'],
+            'payments' => ['required', 'array', 'min:1'],
+            'payments.*.method' => ['required', 'string', Rule::in($paymentMethods)],
+            'payments.*.amount_due' => ['required', 'numeric', 'min:0'],
+            'payments.*.amount_received' => ['nullable', 'numeric', 'min:0'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
             'items.*.variant_id' => ['nullable', 'integer', 'exists:variants,id'],

@@ -91,19 +91,49 @@ class PosCheckoutController extends Controller
 
         $taxAmount = round($subtotal * $taxRate, 2);
         $total = round($subtotal + $taxAmount, 2);
-        $amountPaid = round((float) $data['amount_paid'], 2);
 
-        if ($amountPaid + 0.0001 < $total) {
+        $payments = collect($data['payments'])->map(
+            function (array $payment, int $index) {
+                $amountDue = round((float) $payment['amount_due'], 2);
+                $amountReceived = array_key_exists('amount_received', $payment)
+                    ? round((float) $payment['amount_received'], 2)
+                    : $amountDue;
+
+                if ($amountReceived + 0.0001 < $amountDue) {
+                    throw ValidationException::withMessages([
+                        "payments.$index.amount_received" => 'Amount received must cover the amount due.',
+                    ]);
+                }
+
+                return [
+                    'method' => $payment['method'],
+                    'amount_due' => $amountDue,
+                    'amount_received' => $amountReceived,
+                    'change' => max(round($amountReceived - $amountDue, 2), 0),
+                ];
+            }
+        );
+
+        $dueTotal = round($payments->sum('amount_due'), 2);
+        if (abs($dueTotal - $total) > 0.01) {
             throw ValidationException::withMessages([
-                'amount_paid' => 'Amount received cannot be less than the total due.',
+                'payments' => 'Payment breakdown must match the total due.',
             ]);
         }
 
-        $change = round($amountPaid - $total, 2);
+        $amountPaid = round($payments->sum('amount_received'), 2);
+
+        if ($amountPaid + 0.0001 < $total) {
+            throw ValidationException::withMessages([
+                'payments' => 'Total amount received cannot be less than the total due.',
+            ]);
+        }
+
+        $change = round(max($amountPaid - $total, 0), 2);
 
         $cashierId = (int) $request->user()->id;
 
-        $order = DB::transaction(function () use ($preparedItems, $data, $total, $cashierId) {
+        $order = DB::transaction(function () use ($preparedItems, $data, $total, $cashierId, $payments) {
             $order = Order::create([
                 'cashier_id' => $cashierId,
                 'reference_number' => $this->generateReferenceNumber(),
@@ -123,8 +153,33 @@ class PosCheckoutController extends Controller
                 ])->all()
             );
 
+            $order->payments()->createMany(
+                $payments->map(fn(array $payment) => [
+                    'external_id' => (string) Str::uuid(),
+                    'reference_id' => $order->reference_number,
+                    'currency' => 'IDR',
+                    'amount_received' => (int) round($payment['amount_received'] * 100),
+                    'fee' => 0,
+                    'status' => 'paid',
+                    'payment_method_type' => $payment['method'],
+                    'payment_channel' => $payment['method'],
+                    'paid_at' => now(),
+                    'metadata' => [
+                        'amount_due' => $payment['amount_due'],
+                        'change' => $payment['change'],
+                    ],
+                ])->all()
+            );
+
             return $order;
         });
+
+        $primaryPaymentMethod = $payments->first()['method']
+            ?? array_key_first(config('pos.payment_methods', []))
+            ?? 'cash';
+
+        $customerName = $data['customer_name'] ?? null;
+        $customerEmail = $data['customer_email'] ?? null;
 
         $receipt = [
             'reference_number' => $order->reference_number,
@@ -134,10 +189,12 @@ class PosCheckoutController extends Controller
             'total' => $total,
             'amount_paid' => $amountPaid,
             'change' => $change,
-            'payment_method' => $data['payment_method'],
-            'customer_name' => $customer?->name ?? $data['customer_name'] ?? null,
-            'customer_email' => $customer?->email ?? $data['customer_email'] ?? null,
-            'placed_at' => now()->toIso8601String(),
+            'payment_method' => $primaryPaymentMethod,
+            'customer_name' => $customerName,
+            'customer_email' => $customerEmail,
+            'placed_at' => optional($order->created_at)->toIso8601String() ?? now()->toIso8601String(),
+            'payments' => $payments->values()->all(),
+            'receipt_url' => route('pos.orders.receipt', $order),
             'items' => $preparedItems->map(fn(array $item) => [
                 'name' => $item['product']->name,
                 'variant' => $item['variant']?->name,

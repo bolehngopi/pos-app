@@ -31,7 +31,7 @@ class Payment extends Model
     ];
 
     protected $casts = [
-        'amount' => 'integer',
+        'amount_received' => 'integer',
         'fee' => 'integer',
         'metadata' => 'array',
         'response_payload' => 'array',

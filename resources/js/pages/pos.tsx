@@ -24,6 +24,14 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import {
@@ -47,6 +55,7 @@ import type {
 import { useForm, usePage } from '@inertiajs/react';
 import {
     CreditCard,
+    Download,
     Minus,
     Plus,
     Search,
@@ -75,9 +84,14 @@ type CheckoutPayloadItem = {
 type CheckoutFormData = {
     customer_name: string;
     customer_email: string;
-    payment_method: string;
-    amount_paid: string;
     items: CheckoutPayloadItem[];
+    payments: CheckoutPaymentPayload[];
+};
+
+type CheckoutPaymentPayload = {
+    method: string;
+    amount_due: number;
+    amount_received: number;
 };
 
 type CartItem = {
@@ -118,13 +132,17 @@ const PosInterface = () => {
     const checkoutForm = useForm<CheckoutFormData>({
         customer_name: '',
         customer_email: '',
-        payment_method: paymentMethodFallback,
-        amount_paid: '',
         items: [],
+        payments: [],
     });
 
-    const { reset: resetCheckoutForm, setData: setCheckoutFormData } = checkoutForm;
-    const paymentMethodValue = checkoutForm.data.payment_method;
+    const { reset: resetCheckoutForm } = checkoutForm;
+    const formErrors = checkoutForm.errors as Record<string, string | undefined>;
+    const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string>(
+        paymentMethodFallback,
+    );
+    const [cashAmountReceived, setCashAmountReceived] = useState<string>('');
+    const [cashInputDirty, setCashInputDirty] = useState<boolean>(false);
 
     const [cart, setCart] = useState<CartItem[]>([]);
     const [activeCategory, setActiveCategory] = useState<number | 'all'>('all');
@@ -148,26 +166,22 @@ const PosInterface = () => {
             setIsReceiptOpen(true);
             setIsCheckoutOpen(false);
             setCart([]);
-            resetCheckoutForm('customer_name', 'customer_email', 'amount_paid');
-            setCheckoutFormData('payment_method', paymentMethodFallback);
+            resetCheckoutForm('customer_name', 'customer_email');
+            setSelectedPaymentMethod(paymentMethodFallback);
+            setCashAmountReceived('');
+            setCashInputDirty(false);
         }
-    }, [recentOrder, paymentMethodFallback, resetCheckoutForm, setCheckoutFormData]);
+    }, [recentOrder, paymentMethodFallback, resetCheckoutForm]);
 
     useEffect(() => {
         if (!Object.keys(paymentMethods).length) {
             return;
         }
 
-        if (!paymentMethods[paymentMethodValue]) {
-            setCheckoutFormData('payment_method', paymentMethodFallback);
+        if (!paymentMethods[selectedPaymentMethod]) {
+            setSelectedPaymentMethod(paymentMethodFallback);
         }
-    }, [paymentMethods, paymentMethodFallback, paymentMethodValue, setCheckoutFormData]);
-
-    useEffect(() => {
-        if (paymentMethodValue !== paymentMethodFallback) {
-            setCheckoutFormData('payment_method', paymentMethodFallback);
-        }
-    }, [paymentMethodFallback, paymentMethodValue, setCheckoutFormData]);
+    }, [paymentMethods, paymentMethodFallback, selectedPaymentMethod]);
 
     useEffect(() => {
         setIsReceiptOpen(Boolean(recentOrder));
@@ -336,12 +350,44 @@ const PosInterface = () => {
 
     const cartIsEmpty = cart.length === 0;
     const chargeTotal = cartTotal + tax;
-    const amountPaidNumber = useMemo(() => {
-        const parsed = parseFloat(checkoutForm.data.amount_paid ?? '0');
-        return Number.isNaN(parsed) ? 0 : parsed;
-    }, [checkoutForm.data.amount_paid]);
-    const paymentShort = amountPaidNumber + 0.0001 < chargeTotal;
-    const changeDue = paymentShort ? 0 : amountPaidNumber - chargeTotal;
+
+    const paymentEntries = useMemo<CheckoutPaymentPayload[]>(() => {
+        const amountDue = chargeTotal;
+        const amountReceived =
+            selectedPaymentMethod === 'cash'
+                ? Math.max(toNumber(cashAmountReceived), 0)
+                : amountDue;
+
+        return [
+            {
+                method: selectedPaymentMethod,
+                amount_due: amountDue,
+                amount_received: amountReceived,
+            },
+        ];
+    }, [chargeTotal, selectedPaymentMethod, cashAmountReceived]);
+
+    const activePayment = paymentEntries[0];
+    const paymentShort = activePayment
+        ? activePayment.amount_received + 0.0001 < activePayment.amount_due
+        : true;
+    const changeDue = paymentShort
+        ? 0
+        : activePayment.amount_received - activePayment.amount_due;
+
+    useEffect(() => {
+        if (selectedPaymentMethod === 'cash') {
+            if (!cashInputDirty) {
+                setCashAmountReceived(
+                    chargeTotal > 0 ? chargeTotal.toFixed(2) : '',
+                );
+            }
+            return;
+        }
+
+        setCashAmountReceived('');
+        setCashInputDirty(false);
+    }, [selectedPaymentMethod, chargeTotal, cashInputDirty]);
 
     const handleCheckout = () => {
         if (cartIsEmpty) {
@@ -366,10 +412,18 @@ const PosInterface = () => {
             modifiers: item.modifiers.map((modifier) => modifier.id),
         }));
 
+        const paymentsPayload = paymentEntries.map((payment) => ({
+            method: payment.method,
+            amount_due: parseFloat(payment.amount_due.toFixed(2)),
+            amount_received: parseFloat(
+                Math.max(payment.amount_received, 0).toFixed(2),
+            ),
+        }));
+
         checkoutForm.transform((data) => ({
             ...data,
-            amount_paid: parseFloat(data.amount_paid ?? '0') || 0,
             items: payloadItems,
+            payments: paymentsPayload,
         }));
 
         checkoutForm.post('/pos/checkout', {
@@ -378,8 +432,10 @@ const PosInterface = () => {
                 setIsCheckoutOpen(false);
                 setCart([]);
                 closeModal();
-                checkoutForm.reset('customer_name', 'customer_email', 'amount_paid');
-                checkoutForm.setData('payment_method', paymentMethodFallback);
+                checkoutForm.reset('customer_name', 'customer_email');
+                setSelectedPaymentMethod(paymentMethodFallback);
+                setCashAmountReceived('');
+                setCashInputDirty(false);
             },
         });
     };
@@ -507,7 +563,7 @@ const PosInterface = () => {
     return (
         <AppContent
             fullWidth
-            className="flex min-h-screen flex-col gap-6 pb-28 lg:grid lg:h-dvh lg:grid-cols-8 lg:gap-8 lg:overflow-hidden lg:pb-0"
+            className="flex flex-col gap-6 lg:grid lg:h-dvh lg:grid-cols-8 lg:gap-8 overflow-hidden"
         >
             {/* LEFT SECTION: MENU & PRODUCTS */}
             <div className="flex min-h-screen flex-col gap-4 lg:col-span-6 lg:h-dvh">
@@ -774,57 +830,99 @@ const PosInterface = () => {
                             </div>
                         </div>
 
-                        <div className="grid gap-4 sm:grid-cols-2">
-                            <div className="space-y-2">
-                                <Label htmlFor="payment_method">Payment method</Label>
-                                <Select
-                                    value={checkoutForm.data.payment_method}
-                                    onValueChange={(value) =>
-                                        checkoutForm.setData('payment_method', value)
-                                    }
-                                >
-                                    <SelectTrigger id="payment_method">
-                                        <SelectValue placeholder="Select method" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {Object.entries(paymentMethods).map(
-                                            ([key, label]) => (
-                                                <SelectItem key={key} value={key}>
-                                                    {label}
-                                                </SelectItem>
-                                            ),
-                                        )}
-                                    </SelectContent>
-                                </Select>
-                                {checkoutForm.errors.payment_method ? (
-                                    <p className="text-xs text-destructive">
-                                        {checkoutForm.errors.payment_method}
-                                    </p>
-                                ) : null}
+                        <div className="space-y-3">
+                            <div className="flex flex-col gap-1">
+                                <Label className="text-base font-semibold">
+                                    Payments
+                                </Label>
+                                <p className="text-sm text-muted-foreground">
+                                    Select the payment method and capture any cash received to
+                                    calculate change automatically.
+                                </p>
                             </div>
 
-                            <div className="space-y-2">
-                                <Label htmlFor="amount_paid">Amount received</Label>
-                                <Input
-                                    id="amount_paid"
-                                    type="number"
-                                    inputMode="decimal"
-                                    step="0.01"
-                                    min="0"
-                                    value={checkoutForm.data.amount_paid}
-                                    onChange={(event) =>
-                                        checkoutForm.setData(
-                                            'amount_paid',
-                                            event.target.value,
-                                        )
-                                    }
-                                />
-                                {checkoutForm.errors.amount_paid ? (
-                                    <p className="text-xs text-destructive">
-                                        {checkoutForm.errors.amount_paid}
-                                    </p>
-                                ) : null}
-                            </div>
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead className="w-[200px]">Method</TableHead>
+                                        <TableHead className="text-right">Due</TableHead>
+                                        <TableHead className="w-[200px] text-right">
+                                            Received
+                                        </TableHead>
+                                        <TableHead className="text-right">Change</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    <TableRow>
+                                        <TableCell>
+                                            <Select
+                                                value={selectedPaymentMethod}
+                                                onValueChange={(value) => {
+                                                    setSelectedPaymentMethod(value);
+                                                    setCashInputDirty(false);
+                                                }}
+                                            >
+                                                <SelectTrigger id="payment_method">
+                                                    <SelectValue placeholder="Select method" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {Object.entries(paymentMethods).map(
+                                                        ([key, label]) => (
+                                                            <SelectItem key={key} value={key}>
+                                                                {label}
+                                                            </SelectItem>
+                                                        ),
+                                                    )}
+                                                </SelectContent>
+                                            </Select>
+                                            {formErrors['payments.0.method'] ? (
+                                                <p className="mt-1 text-xs text-destructive">
+                                                    {formErrors['payments.0.method']}
+                                                </p>
+                                            ) : null}
+                                        </TableCell>
+                                        <TableCell className="text-right font-medium">
+                                            {formatCurrency(chargeTotal)}
+                                        </TableCell>
+                                        <TableCell className="text-right">
+                                            {selectedPaymentMethod === 'cash' ? (
+                                                <div className="space-y-1">
+                                                    <Input
+                                                        id="amount_paid"
+                                                        type="number"
+                                                        inputMode="decimal"
+                                                        step="0.01"
+                                                        min="0"
+                                                        value={cashAmountReceived}
+                                                        onChange={(event) => {
+                                                            setCashInputDirty(true);
+                                                            setCashAmountReceived(event.target.value);
+                                                        }}
+                                                    />
+                                                    {formErrors['payments.0.amount_received'] ? (
+                                                        <p className="text-xs text-destructive">
+                                                            {formErrors['payments.0.amount_received']}
+                                                        </p>
+                                                    ) : null}
+                                                </div>
+                                            ) : (
+                                                <span className="font-medium">
+                                                    {formatCurrency(chargeTotal)}
+                                                </span>
+                                            )}
+                                        </TableCell>
+                                        <TableCell className="text-right font-semibold">
+                                            {formatCurrency(Math.max(changeDue, 0))}
+                                        </TableCell>
+                                    </TableRow>
+                                </TableBody>
+                            </Table>
+
+                            {formErrors.payments ? (
+                                <p className="text-xs text-destructive">
+                                    {formErrors.payments}
+                                </p>
+                            ) : null}
                         </div>
 
                         <div className="rounded-2xl border">
@@ -877,8 +975,8 @@ const PosInterface = () => {
                                     <span>{formatCurrency(chargeTotal)}</span>
                                 </div>
                                 <div className="flex justify-between text-base text-muted-foreground">
-                                    <span>Paid</span>
-                                    <span>{formatCurrency(amountPaidNumber)}</span>
+                                    <span>Received</span>
+                                    <span>{formatCurrency(activePayment?.amount_received ?? 0)}</span>
                                 </div>
                                 <div className="flex justify-between text-base font-semibold">
                                     <span>Change</span>
@@ -887,7 +985,7 @@ const PosInterface = () => {
                                             paymentShort ? 'text-destructive' : undefined
                                         }
                                     >
-                                        {formatCurrency(changeDue)}
+                                        {formatCurrency(Math.max(changeDue, 0))}
                                     </span>
                                 </div>
                                 {paymentShort ? (
@@ -970,6 +1068,49 @@ const PosInterface = () => {
                                     </div>
                                 </div>
 
+                                {receipt.payments?.length ? (
+                                    <div className="rounded-2xl border">
+                                        <div className="border-b p-4 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+                                            Payment breakdown
+                                        </div>
+                                        <Table>
+                                            <TableHeader>
+                                                <TableRow>
+                                                    <TableHead>Method</TableHead>
+                                                    <TableHead className="text-right">
+                                                        Due
+                                                    </TableHead>
+                                                    <TableHead className="text-right">
+                                                        Received
+                                                    </TableHead>
+                                                    <TableHead className="text-right">
+                                                        Change
+                                                    </TableHead>
+                                                </TableRow>
+                                            </TableHeader>
+                                            <TableBody>
+                                                {receipt.payments.map((payment, index) => (
+                                                    <TableRow key={`${payment.method}-${index}`}>
+                                                        <TableCell className="font-medium">
+                                                            {paymentMethods[payment.method] ??
+                                                                payment.method}
+                                                        </TableCell>
+                                                        <TableCell className="text-right">
+                                                            {formatCurrency(payment.amount_due)}
+                                                        </TableCell>
+                                                        <TableCell className="text-right">
+                                                            {formatCurrency(payment.amount_received)}
+                                                        </TableCell>
+                                                        <TableCell className="text-right">
+                                                            {formatCurrency(Math.max(payment.change, 0))}
+                                                        </TableCell>
+                                                    </TableRow>
+                                                ))}
+                                            </TableBody>
+                                        </Table>
+                                    </div>
+                                ) : null}
+
                                 <div className="rounded-2xl border">
                                     <div className="border-b p-4 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
                                         Items
@@ -1033,7 +1174,20 @@ const PosInterface = () => {
                                 </div>
                             </div>
 
-                            <DialogFooter>
+                            <DialogFooter className="flex flex-col gap-2 sm:flex-row">
+                                {receipt.receipt_url ? (
+                                    <Button type="button" variant="secondary" asChild>
+                                        <a
+                                            href={receipt.receipt_url}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            download
+                                        >
+                                            <Download className="mr-2 h-4 w-4" />
+                                            Download receipt
+                                        </a>
+                                    </Button>
+                                ) : null}
                                 <Button type="button" onClick={() => setIsReceiptOpen(false)}>
                                     Close
                                 </Button>

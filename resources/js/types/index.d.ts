@@ -134,6 +134,7 @@ export interface Payment {
     customer_id?: string | null;
     currency: string;
     amount: number;
+    amount_received?: number | null;
     fee: number;
     status: string;
     payment_method_type?: string | null;
@@ -163,6 +164,13 @@ export interface PosReceiptItem {
     line_total: number;
 }
 
+export interface PosReceiptPayment {
+    method: string;
+    amount_due: number;
+    amount_received: number;
+    change: number;
+}
+
 export interface PosReceipt {
     reference_number: string;
     subtotal: number;
@@ -176,6 +184,8 @@ export interface PosReceipt {
     customer_email?: string | null;
     placed_at: string;
     items: PosReceiptItem[];
+    payments?: PosReceiptPayment[];
+    receipt_url?: string;
 }
 
 export interface SelfOrderCartItem {

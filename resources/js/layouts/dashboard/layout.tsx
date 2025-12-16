@@ -1,12 +1,12 @@
 import AppLayout from '@/layouts/app-layout';
-import { dashboard } from '@/routes';
+import orders from '@/routes/orders';
 import { type BreadcrumbItem } from '@/types';
 import { PropsWithChildren } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
         title: 'Dashboard',
-        href: dashboard().url,
+        href: orders.index().url,
     },
 ];
 
