@@ -18,7 +18,7 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $user = User::firstOrCreate(
+        User::firstOrCreate(
             ['email' => 'test@example.com'],
             [
                 'name' => 'Test User',
@@ -28,25 +28,5 @@ class DatabaseSeeder extends Seeder
                 'role' => UserRoleEnum::CASHIER->value,
             ]
         );
-
-        $products = Product::factory()
-            ->count(12)
-            ->hasVariants(3)
-            ->hasModifiers(2)
-            ->create();
-
-        $products->each(function (Product $product) use ($user) {
-            Order::factory()
-                ->for($user, 'cashier')
-                ->has(
-                    OrderItem::factory()
-                        ->state(fn () => [
-                            'product_id' => $product->id,
-                            'quantity' => random_int(1, 3),
-                        ])
-                        ->count(random_int(1, 3))
-                )
-                ->create();
-        });
     }
 }

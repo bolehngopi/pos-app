@@ -47,7 +47,7 @@
     @inertiaHead
 </head>
 
-<body class="font-[Plus_Jakarta_Sans] antialiased">
+<body class="font-[Plus_Jakarta_Sans] antialiased {{ request()->route()->getName() === 'pos.index' ? 'sm:overflow-auto md:overflow-hidden' : '' }}">
     @inertia
 </body>
 

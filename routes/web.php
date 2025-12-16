@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\HppCalculatorController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PosCheckoutController;
@@ -31,6 +32,7 @@ Route::post('/self-order', [SelfOrderController::class, 'store'])
 
 Route::middleware(['auth', 'verified'])->group(function () {
     // Route::get('dashboard', fn () => Inertia::render('dashboard/index'))->name('dashboard');
+    Route::resource('categories', CategoryController::class)->except(['show']);
     Route::resource('products', ProductController::class)->except(['show']);
 
     Route::get('/pos', PosController::class)->name('pos.index');

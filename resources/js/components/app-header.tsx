@@ -31,7 +31,7 @@ import { useInitials } from '@/hooks/use-initials';
 import { cn, isSameUrl, resolveUrl } from '@/lib/utils';
 import { type BreadcrumbItem, type NavItem, type SharedData } from '@/types';
 import { Link, usePage } from '@inertiajs/react';
-import { Boxes, Folder, LayoutGrid, Menu, Search } from 'lucide-react';
+import { Boxes, Folder, FolderTree, LayoutGrid, Menu, Search } from 'lucide-react';
 import AppLogo from './app-logo';
 import AppLogoIcon from './app-logo-icon';
 import orders from '@/routes/orders';
@@ -46,6 +46,11 @@ const mainNavItems: NavItem[] = [
         title: 'Products',
         href: '/products',
         icon: Boxes,
+    },
+    {
+        title: 'Categories',
+        href: '/categories',
+        icon: FolderTree,
     },
 ];
 
@@ -140,7 +145,7 @@ export function AppHeader({ breadcrumbs = [] }: AppHeaderProps) {
                     </div>
 
                     <Link
-                        href={dashboard()}
+                        href={orders.index()}
                         prefetch
                         className="flex items-center space-x-2"
                     >

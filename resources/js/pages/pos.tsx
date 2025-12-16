@@ -457,9 +457,9 @@ const PosInterface = () => {
             cart.map((item) => (
                 <Card
                     key={item.cartItemId}
-                    className="flex-row items-center gap-3 rounded-2xl border p-3"
+                    className="flex flex-col gap-3 rounded-2xl border p-3 sm:flex-row sm:items-center"
                 >
-                    <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl">
+                    <div className="h-32 w-full overflow-hidden rounded-xl sm:h-16 sm:w-16 sm:shrink-0">
                         <img
                             src={getImage(item.image, item.productId)}
                             alt={item.name}
@@ -467,8 +467,8 @@ const PosInterface = () => {
                         />
                     </div>
                     <div className="min-w-0 flex-1">
-                        <div className="flex items-start justify-between">
-                            <CardTitle className="truncate pr-2 text-base font-semibold">
+                        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                            <CardTitle className="truncate text-base font-semibold">
                                 {item.name}
                             </CardTitle>
                             <span className="text-sm font-bold">
@@ -476,9 +476,9 @@ const PosInterface = () => {
                             </span>
                         </div>
                         <div className="mt-1 text-xs">
-                            {item.variant && (
+                            {item.variant ? (
                                 <span className="block">• {item.variant.name}</span>
-                            )}
+                            ) : null}
                             {item.modifiers.map((modifier) => (
                                 <span key={modifier.id} className="block">
                                     • + {modifier.name}
@@ -486,12 +486,12 @@ const PosInterface = () => {
                             ))}
                         </div>
                     </div>
-                    <div className="ml-2 flex flex-col items-end justify-between gap-2">
+                    <div className="flex flex-col items-stretch justify-between gap-2 sm:ml-2 sm:items-end">
                         <Button
                             type="button"
                             variant="ghost"
                             size="icon"
-                            className="text-destructive hover:text-destructive"
+                            className="self-end text-destructive hover:text-destructive"
                             onClick={() => removeFromCart(item.cartItemId)}
                         >
                             <Trash2 size={14} />
@@ -502,20 +502,20 @@ const PosInterface = () => {
                                 type="button"
                                 variant="ghost"
                                 size="icon"
-                                className="size-7"
+                                className="size-10 sm:size-7"
                                 onClick={() => updateQty(item.cartItemId, -1)}
                             >
                                 <Minus size={12} />
                                 <span className="sr-only">Decrease {item.name}</span>
                             </Button>
-                            <span className="flex w-8 items-center justify-center text-sm">
+                            <span className="flex w-12 items-center justify-center text-sm sm:w-8">
                                 {item.qty}
                             </span>
                             <Button
                                 type="button"
                                 variant="ghost"
                                 size="icon"
-                                className="size-7"
+                                className="size-10 sm:size-7"
                                 onClick={() => updateQty(item.cartItemId, 1)}
                             >
                                 <Plus size={12} />
@@ -563,10 +563,10 @@ const PosInterface = () => {
     return (
         <AppContent
             fullWidth
-            className="flex flex-col gap-6 lg:grid lg:h-dvh lg:grid-cols-8 lg:gap-8 overflow-hidden"
+            className="flex flex-col gap-6 lg:grid lg:h-dvh lg:grid-cols-8 lg:gap-8"
         >
             {/* LEFT SECTION: MENU & PRODUCTS */}
-            <div className="flex min-h-screen flex-col gap-4 lg:col-span-6 lg:h-dvh">
+            <div className="flex min-h-screen flex-col gap-4 lg:col-span-6 lg:h-dvh lg:min-h-0 lg:overflow-hidden">
                 <div className="p-6 shadow-sm backdrop-blur-sm transition-colors">
                     <div className="mb-6 flex flex-wrap items-center gap-4">
                         <div>
@@ -655,7 +655,7 @@ const PosInterface = () => {
                             </p>
                         </div>
                     ) : (
-                        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                             {filteredProducts.map((product) => (
                                 <div
                                     key={product.id}
@@ -841,54 +841,130 @@ const PosInterface = () => {
                                 </p>
                             </div>
 
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead className="w-[200px]">Method</TableHead>
-                                        <TableHead className="text-right">Due</TableHead>
-                                        <TableHead className="w-[200px] text-right">
-                                            Received
-                                        </TableHead>
-                                        <TableHead className="text-right">Change</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    <TableRow>
-                                        <TableCell>
-                                            <Select
-                                                value={selectedPaymentMethod}
-                                                onValueChange={(value) => {
-                                                    setSelectedPaymentMethod(value);
-                                                    setCashInputDirty(false);
-                                                }}
-                                            >
-                                                <SelectTrigger id="payment_method">
-                                                    <SelectValue placeholder="Select method" />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    {Object.entries(paymentMethods).map(
-                                                        ([key, label]) => (
-                                                            <SelectItem key={key} value={key}>
-                                                                {label}
-                                                            </SelectItem>
-                                                        ),
-                                                    )}
-                                                </SelectContent>
-                                            </Select>
-                                            {formErrors['payments.0.method'] ? (
-                                                <p className="mt-1 text-xs text-destructive">
-                                                    {formErrors['payments.0.method']}
-                                                </p>
-                                            ) : null}
-                                        </TableCell>
-                                        <TableCell className="text-right font-medium">
-                                            {formatCurrency(chargeTotal)}
-                                        </TableCell>
-                                        <TableCell className="text-right">
+                            <div className="hidden sm:block">
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead className="w-[200px]">Method</TableHead>
+                                            <TableHead className="text-right">Due</TableHead>
+                                            <TableHead className="w-[200px] text-right">
+                                                Received
+                                            </TableHead>
+                                            <TableHead className="text-right">Change</TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        <TableRow>
+                                            <TableCell>
+                                                <Select
+                                                    value={selectedPaymentMethod}
+                                                    onValueChange={(value) => {
+                                                        setSelectedPaymentMethod(value);
+                                                        setCashInputDirty(false);
+                                                    }}
+                                                >
+                                                    <SelectTrigger>
+                                                        <SelectValue placeholder="Select method" />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        {Object.entries(paymentMethods).map(
+                                                            ([key, label]) => (
+                                                                <SelectItem key={key} value={key}>
+                                                                    {label}
+                                                                </SelectItem>
+                                                            ),
+                                                        )}
+                                                    </SelectContent>
+                                                </Select>
+                                                {formErrors['payments.0.method'] ? (
+                                                    <p className="mt-1 text-xs text-destructive">
+                                                        {formErrors['payments.0.method']}
+                                                    </p>
+                                                ) : null}
+                                            </TableCell>
+                                            <TableCell className="text-right font-medium">
+                                                {formatCurrency(chargeTotal)}
+                                            </TableCell>
+                                            <TableCell className="text-right">
+                                                {selectedPaymentMethod === 'cash' ? (
+                                                    <div className="space-y-1">
+                                                        <Input
+                                                            type="number"
+                                                            inputMode="decimal"
+                                                            step="0.01"
+                                                            min="0"
+                                                            value={cashAmountReceived}
+                                                            onChange={(event) => {
+                                                                setCashInputDirty(true);
+                                                                setCashAmountReceived(event.target.value);
+                                                            }}
+                                                        />
+                                                        {formErrors['payments.0.amount_received'] ? (
+                                                            <p className="text-xs text-destructive">
+                                                                {formErrors['payments.0.amount_received']}
+                                                            </p>
+                                                        ) : null}
+                                                    </div>
+                                                ) : (
+                                                    <span className="font-medium">
+                                                        {formatCurrency(chargeTotal)}
+                                                    </span>
+                                                )}
+                                            </TableCell>
+                                            <TableCell className="text-right font-semibold">
+                                                {formatCurrency(Math.max(changeDue, 0))}
+                                            </TableCell>
+                                        </TableRow>
+                                    </TableBody>
+                                </Table>
+                            </div>
+
+                            <div className="space-y-3 sm:hidden">
+                                <div className="space-y-2 rounded-2xl border p-4 text-sm">
+                                    <div className="space-y-1">
+                                        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                                            Method
+                                        </p>
+                                        <Select
+                                            value={selectedPaymentMethod}
+                                            onValueChange={(value) => {
+                                                setSelectedPaymentMethod(value);
+                                                setCashInputDirty(false);
+                                            }}
+                                        >
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="Select method" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {Object.entries(paymentMethods).map(([key, label]) => (
+                                                    <SelectItem key={key} value={key}>
+                                                        {label}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                        {formErrors['payments.0.method'] ? (
+                                            <p className="text-xs text-destructive">
+                                                {formErrors['payments.0.method']}
+                                            </p>
+                                        ) : null}
+                                    </div>
+                                    <div className="flex flex-wrap gap-4">
+                                        <div className="flex-1 min-w-[120px]">
+                                            <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                                                Due
+                                            </p>
+                                            <p className="text-base font-semibold">
+                                                {formatCurrency(chargeTotal)}
+                                            </p>
+                                        </div>
+                                        <div className="flex-1 min-w-[120px]">
+                                            <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                                                Received
+                                            </p>
                                             {selectedPaymentMethod === 'cash' ? (
                                                 <div className="space-y-1">
                                                     <Input
-                                                        id="amount_paid"
                                                         type="number"
                                                         inputMode="decimal"
                                                         step="0.01"
@@ -906,17 +982,22 @@ const PosInterface = () => {
                                                     ) : null}
                                                 </div>
                                             ) : (
-                                                <span className="font-medium">
+                                                <p className="text-base font-semibold">
                                                     {formatCurrency(chargeTotal)}
-                                                </span>
+                                                </p>
                                             )}
-                                        </TableCell>
-                                        <TableCell className="text-right font-semibold">
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                                            Change
+                                        </p>
+                                        <p className="text-base font-semibold">
                                             {formatCurrency(Math.max(changeDue, 0))}
-                                        </TableCell>
-                                    </TableRow>
-                                </TableBody>
-                            </Table>
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
 
                             {formErrors.payments ? (
                                 <p className="text-xs text-destructive">

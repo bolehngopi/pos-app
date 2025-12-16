@@ -55,8 +55,9 @@ export interface Category {
     slug: string;
     is_active: boolean;
     description?: string;
-    image?: string;
-    image_path?: string;
+    image?: string | null;
+    image_path?: string | null;
+    products_count?: number;
     created_at: string;
     updated_at: string;
 }
@@ -109,6 +110,7 @@ export interface Order {
     updated_at: string;
     order_items?: OrderItem[];
     order_items_count?: number;
+    notes: string | null;
     payments?: Payment[];
 }
 

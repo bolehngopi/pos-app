@@ -12,20 +12,25 @@ import {
 } from '@/components/ui/sidebar';
 import { type NavItem } from '@/types';
 import { Link } from '@inertiajs/react';
-import { Boxes, Monitor, ReceiptText } from 'lucide-react';
+import { Boxes, FolderTree, Monitor, ReceiptText } from 'lucide-react';
 import AppLogo from './app-logo';
 import orders from '@/routes/orders';
 
 const mainNavItems: NavItem[] = [
     {
         title: 'Orders',
-        href: '/orders',
+        href: orders.index(),
         icon: ReceiptText,
     },
     {
         title: 'Products',
         href: '/products',
         icon: Boxes,
+    },
+    {
+        title: 'Categories',
+        href: '/categories',
+        icon: FolderTree,
     },
 ];
 
