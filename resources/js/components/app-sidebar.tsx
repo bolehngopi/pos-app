@@ -10,18 +10,13 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
-import { dashboard } from '@/routes';
 import { type NavItem } from '@/types';
 import { Link } from '@inertiajs/react';
-import { Boxes, Calculator, LayoutGrid, Monitor, ReceiptText } from 'lucide-react';
+import { Boxes, Monitor, ReceiptText } from 'lucide-react';
 import AppLogo from './app-logo';
+import orders from '@/routes/orders';
 
 const mainNavItems: NavItem[] = [
-    {
-        title: 'Dashboard',
-        href: dashboard(),
-        icon: LayoutGrid,
-    },
     {
         title: 'Orders',
         href: '/orders',
@@ -31,11 +26,6 @@ const mainNavItems: NavItem[] = [
         title: 'Products',
         href: '/products',
         icon: Boxes,
-    },
-    {
-        title: 'HPP calculator',
-        href: '/hpp',
-        icon: Calculator,
     },
 ];
 
@@ -54,7 +44,7 @@ export function AppSidebar() {
                 <SidebarMenu>
                     <SidebarMenuItem>
                         <SidebarMenuButton size="lg" asChild>
-                            <Link href={dashboard()} prefetch>
+                            <Link href={orders.index()} prefetch>
                                 <AppLogo />
                             </Link>
                         </SidebarMenuButton>

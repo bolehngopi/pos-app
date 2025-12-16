@@ -29,13 +29,13 @@ Route::post('/self-order', [SelfOrderController::class, 'store'])
     ->name('self-order.store');
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::get('dashboard', fn () => Inertia::render('dashboard/index'))->name('dashboard');
+    // Route::get('dashboard', fn () => Inertia::render('dashboard/index'))->name('dashboard');
     Route::resource('products', ProductController::class)->except(['show']);
 
     Route::get('/pos', PosController::class)->name('pos.index');
     Route::post('/pos/checkout', PosCheckoutController::class)->name('pos.checkout');
 
-    Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
+    Route::get('/dashboard', [OrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
     Route::get('/hpp', HppCalculatorController::class)->name('hpp.index');
 });

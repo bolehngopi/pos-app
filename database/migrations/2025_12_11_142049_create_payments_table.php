@@ -24,7 +24,7 @@ return new class extends Migration
             $table->string('customer_id')->nullable();
 
             $table->string('currency', 3)->default('IDR');
-            $table->unsignedBigInteger('amount');
+            $table->unsignedBigInteger('amount_received')->default(0);
             $table->unsignedBigInteger('fee')->default(0);
 
             $table->string('status')->index();

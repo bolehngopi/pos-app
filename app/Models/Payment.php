@@ -17,7 +17,7 @@ class Payment extends Model
         'reference_id',
         'customer_id',
         'currency',
-        'amount',
+        'amount_received',
         'fee',
         'status',
         'payment_method_type',
