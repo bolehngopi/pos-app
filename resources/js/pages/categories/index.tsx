@@ -24,7 +24,7 @@ import {
 } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Folder, Pencil, Plus, Trash2 } from 'lucide-react';
-import { type FormEvent, useEffect, useMemo, useState } from 'react';
+import { type FormEvent, useMemo, useState } from 'react';
 
 type PaginationLink = {
     url: string | null;
@@ -55,6 +55,13 @@ type CategoriesPageProps = SharedData & {
     };
 };
 
+type StatusFilter = 'all' | 'active' | 'inactive';
+
+type FilterPayload = {
+    search?: string;
+    status?: Exclude<StatusFilter, 'all'>;
+};
+
 const breadcrumbs: BreadcrumbItem[] = [
     {
         title: 'Categories',
@@ -75,28 +82,13 @@ export default function CategoriesIndex() {
         [categories],
     );
 
-    const [search, setSearch] = useState(filters.search ?? '');
-    const [status, setStatus] = useState<'all' | 'active' | 'inactive'>(
-        filters.status ?? 'all',
-    );
+    const defaultStatus = (filters.status ?? 'all') as StatusFilter;
+    const filtersKey = `${filters.search ?? ''}-${defaultStatus}`;
 
-    useEffect(() => {
-        setSearch(filters.search ?? '');
-        setStatus((filters.status ?? 'all') as 'all' | 'active' | 'inactive');
-    }, [filters]);
-
-    const hasFilters = useMemo(
-        () => Boolean(search || (status && status !== 'all')),
-        [search, status],
-    );
-
-    const applyFilters = () => {
+    const applyFilters = (payload: FilterPayload) => {
         router.get(
             '/categories',
-            {
-                search: search || undefined,
-                status: status !== 'all' ? status : undefined,
-            },
+            payload,
             {
                 preserveScroll: true,
                 preserveState: true,
@@ -105,14 +97,7 @@ export default function CategoriesIndex() {
         );
     };
 
-    const handleFilterSubmit = (event: FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        applyFilters();
-    };
-
-    const handleClear = () => {
-        setSearch('');
-        setStatus('all');
+    const resetFilters = () => {
         router.get(
             '/categories',
             {},
@@ -159,43 +144,13 @@ export default function CategoriesIndex() {
                         <CardDescription>Find categories by name or status.</CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <form className="grid gap-4 md:grid-cols-3" onSubmit={handleFilterSubmit}>
-                            <div className="grid gap-2 md:col-span-2">
-                                <Label htmlFor="search">Search</Label>
-                                <Input
-                                    id="search"
-                                    value={search}
-                                    placeholder="Breakfast, drinks, ..."
-                                    onChange={(event) => setSearch(event.target.value)}
-                                />
-                            </div>
-                            <div className="grid gap-2">
-                                <Label htmlFor="status-filter">Status</Label>
-                                <Select
-                                    value={status}
-                                    onValueChange={(value) =>
-                                        setStatus(value as 'all' | 'active' | 'inactive')
-                                    }
-                                >
-                                    <SelectTrigger id="status-filter">
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="all">All</SelectItem>
-                                        <SelectItem value="active">Active</SelectItem>
-                                        <SelectItem value="inactive">Inactive</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            <div className="flex items-end gap-2 md:col-span-3">
-                                <Button type="submit" className="flex-1">
-                                    Apply filters
-                                </Button>
-                                <Button type="button" variant="outline" disabled={!hasFilters} onClick={handleClear}>
-                                    Reset
-                                </Button>
-                            </div>
-                        </form>
+                        <CategoryFilters
+                            key={filtersKey}
+                            defaultSearch={filters.search ?? ''}
+                            defaultStatus={defaultStatus}
+                            onApply={applyFilters}
+                            onReset={resetFilters}
+                        />
                     </CardContent>
                 </Card>
 
@@ -283,6 +238,72 @@ export default function CategoriesIndex() {
                 </Card>
             </div>
         </AppLayout>
+    );
+}
+
+type CategoryFiltersProps = {
+    defaultSearch: string;
+    defaultStatus: StatusFilter;
+    onApply: (payload: FilterPayload) => void;
+    onReset: () => void;
+};
+
+function CategoryFilters({ defaultSearch, defaultStatus, onApply, onReset }: CategoryFiltersProps) {
+    const [search, setSearch] = useState(defaultSearch);
+    const [status, setStatus] = useState<StatusFilter>(defaultStatus);
+
+    const hasFilters = Boolean(search || (status && status !== 'all'));
+
+    const handleFilterSubmit = (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        onApply({
+            search: search || undefined,
+            status: status !== 'all' ? status : undefined,
+        });
+    };
+
+    const handleClear = () => {
+        setSearch('');
+        setStatus('all');
+        onReset();
+    };
+
+    return (
+        <form className="grid gap-4 md:grid-cols-3" onSubmit={handleFilterSubmit}>
+            <div className="grid gap-2 md:col-span-2">
+                <Label htmlFor="search">Search</Label>
+                <Input
+                    id="search"
+                    value={search}
+                    placeholder="Breakfast, drinks, ..."
+                    onChange={(event) => setSearch(event.target.value)}
+                />
+            </div>
+            <div className="grid gap-2">
+                <Label htmlFor="status-filter">Status</Label>
+                <Select
+                    value={status}
+                    onValueChange={(value) => setStatus(value as StatusFilter)}
+                >
+                    <SelectTrigger id="status-filter">
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="all">All</SelectItem>
+                        <SelectItem value="active">Active</SelectItem>
+                        <SelectItem value="inactive">Inactive</SelectItem>
+                    </SelectContent>
+                </Select>
+            </div>
+            <div className="flex items-end gap-2 md:col-span-3">
+                <Button type="submit" className="flex-1">
+                    Apply filters
+                </Button>
+                <Button type="button" variant="outline" disabled={!hasFilters} onClick={handleClear}>
+                    Reset
+                </Button>
+            </div>
+        </form>
     );
 }
 

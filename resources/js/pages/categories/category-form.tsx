@@ -25,13 +25,8 @@ export function CategoryForm({ form, initialImage = null }: CategoryFormProps) {
     const { data, setData, errors } = form;
     const fileInputRef = useRef<HTMLInputElement | null>(null);
     const objectUrlRef = useRef<string | null>(null);
-    const [preview, setPreview] = useState<string | null>(initialImage);
-
-    useEffect(() => {
-        if (!data.image && !data.remove_image) {
-            setPreview(initialImage ?? null);
-        }
-    }, [initialImage, data.image, data.remove_image]);
+    const [filePreview, setFilePreview] = useState<string | null>(null);
+    const preview = filePreview ?? (!data.remove_image ? initialImage ?? null : null);
 
     useEffect(() => {
         return () => {
@@ -41,7 +36,7 @@ export function CategoryForm({ form, initialImage = null }: CategoryFormProps) {
         };
     }, []);
 
-    const setPreviewFromFile = (file: File | null, useInitialFallback = true) => {
+    const setPreviewFromFile = (file: File | null) => {
         if (objectUrlRef.current) {
             URL.revokeObjectURL(objectUrlRef.current);
             objectUrlRef.current = null;
@@ -50,9 +45,9 @@ export function CategoryForm({ form, initialImage = null }: CategoryFormProps) {
         if (file) {
             const objectUrl = URL.createObjectURL(file);
             objectUrlRef.current = objectUrl;
-            setPreview(objectUrl);
+            setFilePreview(objectUrl);
         } else {
-            setPreview(useInitialFallback ? initialImage ?? null : null);
+            setFilePreview(null);
         }
     };
 
@@ -66,7 +61,7 @@ export function CategoryForm({ form, initialImage = null }: CategoryFormProps) {
     const handleRemoveImage = () => {
         setData('image', null);
         setData('remove_image', true);
-        setPreviewFromFile(null, false);
+        setPreviewFromFile(null);
 
         if (fileInputRef.current) {
             fileInputRef.current.value = '';
