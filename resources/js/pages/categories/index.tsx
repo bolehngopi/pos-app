@@ -7,6 +7,14 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -72,6 +80,9 @@ const breadcrumbs: BreadcrumbItem[] = [
 export default function CategoriesIndex() {
     const { props } = usePage<CategoriesPageProps>();
     const { categories, filters } = props;
+    const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+    const [deleteTarget, setDeleteTarget] = useState<Category | null>(null);
+    const [deleteProcessing, setDeleteProcessing] = useState(false);
 
     const paginationStats = useMemo(
         () => ({
@@ -105,17 +116,24 @@ export default function CategoriesIndex() {
         );
     };
 
-    const handleDelete = (category: Category) => {
-        if (
-            !confirm(
-                `Delete ${category.name}? This removes it from filters and hides its products until re-assigned.`,
-            )
-        ) {
+    const handleDeleteRequest = (category: Category) => {
+        setDeleteTarget(category);
+        setIsDeleteDialogOpen(true);
+    };
+
+    const handleDeleteConfirm = () => {
+        if (!deleteTarget) {
             return;
         }
 
-        router.delete(`/categories/${category.id}`, {
+        router.delete(`/categories/${deleteTarget.id}`, {
             preserveScroll: true,
+            onStart: () => setDeleteProcessing(true),
+            onFinish: () => {
+                setDeleteProcessing(false);
+                setIsDeleteDialogOpen(false);
+                setDeleteTarget(null);
+            },
         });
     };
 
@@ -218,7 +236,11 @@ export default function CategoriesIndex() {
                                                             type="button"
                                                             size="icon"
                                                             variant="ghost"
-                                                            onClick={() => handleDelete(category)}
+                                                            onClick={() =>
+                                                                handleDeleteRequest(
+                                                                    category,
+                                                                )
+                                                            }
                                                         >
                                                             <Trash2 className="size-4" />
                                                         </Button>
@@ -237,6 +259,47 @@ export default function CategoriesIndex() {
                     </CardContent>
                 </Card>
             </div>
+
+            <Dialog
+                open={isDeleteDialogOpen}
+                onOpenChange={(open) => {
+                    setIsDeleteDialogOpen(open);
+                    if (!open) {
+                        setDeleteTarget(null);
+                    }
+                }}
+            >
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Delete category</DialogTitle>
+                        <DialogDescription>
+                            Deleting {deleteTarget?.name ?? 'this category'} removes it from filters and menus.
+                            Products will remain but lose their category association until updated.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter className="flex flex-col gap-2 sm:flex-row">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => {
+                                setIsDeleteDialogOpen(false);
+                                setDeleteTarget(null);
+                            }}
+                            disabled={deleteProcessing}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="destructive"
+                            onClick={handleDeleteConfirm}
+                            disabled={deleteProcessing}
+                        >
+                            {deleteProcessing ? 'Deleting…' : 'Delete category'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </AppLayout>
     );
 }

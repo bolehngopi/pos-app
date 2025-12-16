@@ -7,6 +7,14 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -91,6 +99,9 @@ export default function ProductsIndex() {
     const [status, setStatus] = useState<'all' | 'active' | 'inactive'>(
         filters.status ?? 'all',
     );
+    const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+    const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
+    const [deleteProcessing, setDeleteProcessing] = useState(false);
 
     useEffect(() => {
         setSearch(filters.search ?? '');
@@ -141,17 +152,24 @@ export default function ProductsIndex() {
         );
     };
 
-    const handleDelete = (product: Product) => {
-        if (
-            !confirm(
-                `Delete ${product.name}? This cannot be undone and removes it from the POS.`,
-            )
-        ) {
+    const handleDeleteRequest = (product: Product) => {
+        setDeleteTarget(product);
+        setIsDeleteDialogOpen(true);
+    };
+
+    const handleDeleteConfirm = () => {
+        if (!deleteTarget) {
             return;
         }
 
-        router.delete(`/products/${product.id}`, {
+        router.delete(`/products/${deleteTarget.id}`, {
             preserveScroll: true,
+            onStart: () => setDeleteProcessing(true),
+            onFinish: () => {
+                setDeleteProcessing(false);
+                setIsDeleteDialogOpen(false);
+                setDeleteTarget(null);
+            },
         });
     };
 
@@ -371,7 +389,7 @@ export default function ProductsIndex() {
                                                             size="icon"
                                                             variant="ghost"
                                                             onClick={() =>
-                                                                handleDelete(
+                                                                handleDeleteRequest(
                                                                     product,
                                                                 )
                                                             }
@@ -393,6 +411,47 @@ export default function ProductsIndex() {
                     </CardContent>
                 </Card>
             </div>
+
+            <Dialog
+                open={isDeleteDialogOpen}
+                onOpenChange={(open) => {
+                    setIsDeleteDialogOpen(open);
+                    if (!open) {
+                        setDeleteTarget(null);
+                    }
+                }}
+            >
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Delete product</DialogTitle>
+                        <DialogDescription>
+                            This action cannot be undone. {deleteTarget?.name ?? 'This product'} will be
+                            removed from the POS and order builder.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter className="flex flex-col gap-2 sm:flex-row">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => {
+                                setIsDeleteDialogOpen(false);
+                                setDeleteTarget(null);
+                            }}
+                            disabled={deleteProcessing}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="destructive"
+                            onClick={handleDeleteConfirm}
+                            disabled={deleteProcessing}
+                        >
+                            {deleteProcessing ? 'Deleting…' : 'Delete product'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </AppLayout>
     );
 }
