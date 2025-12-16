@@ -96,10 +96,35 @@ class SelfOrderController extends Controller
         $taxRate = $cart['tax_rate'] ?? (float) config('pos.tax_rate', 0.1);
         $taxAmount = round($subtotal * $taxRate, 2);
         $total = round($subtotal + $taxAmount, 2);
+        $stockAdjustments = $preparedItems
+            ->groupBy('product_id')
+            ->map(fn($items) => $items->sum('quantity'));
 
         $customer = Auth::user();
 
-        $order = DB::transaction(function () use ($preparedItems, $data, $total, $customer) {
+        $order = DB::transaction(function () use ($preparedItems, $data, $total, $customer, $stockAdjustments) {
+            $productsToLock = Product::query()
+                ->whereIn('id', $stockAdjustments->keys())
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            foreach ($stockAdjustments as $productId => $requiredQuantity) {
+                $lockedProduct = $productsToLock->get($productId);
+
+                if (!$lockedProduct) {
+                    throw ValidationException::withMessages([
+                        'items' => 'One or more products are no longer available.',
+                    ]);
+                }
+
+                if ((int) $lockedProduct->stock_quantity < $requiredQuantity) {
+                    throw ValidationException::withMessages([
+                        'items' => 'Insufficient stock for ' . $lockedProduct->name . '.',
+                    ]);
+                }
+            }
+
             $order = Order::create([
                 'customer_id' => $customer?->id,
                 'reference_number' => $this->generateReferenceNumber(),
@@ -120,6 +145,13 @@ class SelfOrderController extends Controller
                     'notes' => $item['note'],
                 ])->all()
             );
+
+            foreach ($stockAdjustments as $productId => $requiredQuantity) {
+                $product = $productsToLock->get($productId);
+                if ($product) {
+                    $product->decrement('stock_quantity', $requiredQuantity);
+                }
+            }
 
             return $order;
         });

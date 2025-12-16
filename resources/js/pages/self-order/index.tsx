@@ -316,7 +316,7 @@ export default function SelfOrderPage() {
         <>
             <Head title="Self order" />
 
-            <AppContent className="flex min-h-screen flex-col gap-6 px-4 pb-28 sm:px-6 lg:grid lg:grid-cols-8 lg:gap-8 lg:overflow-hidden lg:px-8 lg:pb-0">
+            <AppContent  className="flex flex-col gap-6 lg:grid lg:h-dvh lg:grid-cols-8 lg:gap-8">
                 <div className="flex min-h-screen flex-col gap-4 lg:col-span-6 lg:h-dvh">
                     <div className="p-6 shadow-sm backdrop-blur-sm transition-colors">
                         <div className="mb-6 flex flex-col gap-4 text-center lg:flex-row lg:items-center lg:justify-between lg:text-left">

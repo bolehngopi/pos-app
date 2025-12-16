@@ -84,6 +84,10 @@ class PosCheckoutController extends Controller
             ];
         });
 
+        $stockAdjustments = $preparedItems
+            ->groupBy(fn(array $item) => $item['product']->id)
+            ->map(fn($items) => $items->sum('quantity'));
+
         $subtotal = $preparedItems->reduce(
             fn(float $carry, array $item) => $carry + ($item['unit_price'] * $item['quantity']),
             0.0
@@ -133,7 +137,29 @@ class PosCheckoutController extends Controller
 
         $cashierId = (int) $request->user()->id;
 
-        $order = DB::transaction(function () use ($preparedItems, $data, $total, $cashierId, $payments) {
+        $order = DB::transaction(function () use ($preparedItems, $data, $total, $cashierId, $payments, $stockAdjustments) {
+            $productsToLock = Product::query()
+                ->whereIn('id', $stockAdjustments->keys())
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            foreach ($stockAdjustments as $productId => $requiredQuantity) {
+                $lockedProduct = $productsToLock->get($productId);
+
+                if (!$lockedProduct) {
+                    throw ValidationException::withMessages([
+                        'items' => 'One or more products are no longer available.',
+                    ]);
+                }
+
+                if ((int) $lockedProduct->stock_quantity < $requiredQuantity) {
+                    throw ValidationException::withMessages([
+                        'items' => 'Insufficient stock for ' . $lockedProduct->name . '.',
+                    ]);
+                }
+            }
+
             $order = Order::create([
                 'cashier_id' => $cashierId,
                 'reference_number' => $this->generateReferenceNumber(),
@@ -170,6 +196,13 @@ class PosCheckoutController extends Controller
                     ],
                 ])->all()
             );
+
+            foreach ($stockAdjustments as $productId => $requiredQuantity) {
+                $product = $productsToLock->get($productId);
+                if ($product) {
+                    $product->decrement('stock_quantity', $requiredQuantity);
+                }
+            }
 
             return $order;
         });

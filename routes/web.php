@@ -39,7 +39,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/pos/checkout', PosCheckoutController::class)->name('pos.checkout');
     Route::get('/pos/orders/{order}/receipt', PosReceiptController::class)->name('pos.orders.receipt');
 
-    Route::get('/dashboard', [OrderController::class, 'index'])->name('orders.index');
+    Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
     Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
     Route::get('/hpp', HppCalculatorController::class)->name('hpp.index');
 });
