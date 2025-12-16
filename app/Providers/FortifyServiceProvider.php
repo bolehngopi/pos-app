@@ -23,17 +23,7 @@ class FortifyServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        // redrect user based on roles
-        $this->app->instance(LogoutResponse::class, new class implements LogoutResponse {
-            public function toResponse($request)
-            {
-                if (Auth::user()?->role === UserRoleEnum::CUSTOMER->value) {
-                    return redirect()->route('self-order.index');
-                }
-
-                return redirect()->route('dashboard');
-            }
-        });
+        //
     }
 
     /**

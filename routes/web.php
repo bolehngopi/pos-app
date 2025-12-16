@@ -31,17 +31,21 @@ Route::post('/self-order', [SelfOrderController::class, 'store'])
     ->name('self-order.store');
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    // Route::get('dashboard', fn () => Inertia::render('dashboard/index'))->name('dashboard');
-    Route::resource('categories', CategoryController::class)->except(['show']);
-    Route::resource('products', ProductController::class)->except(['show']);
 
     Route::get('/pos', PosController::class)->name('pos.index');
     Route::post('/pos/checkout', PosCheckoutController::class)->name('pos.checkout');
     Route::get('/pos/orders/{order}/receipt', PosReceiptController::class)->name('pos.orders.receipt');
 
-    Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
-    Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
-    Route::get('/hpp', HppCalculatorController::class)->name('hpp.index');
+    Route::middleware('role:cashier')->group(function () {
+        Route::get('/dashboard', fn() => Inertia::render('dashboard/index'))->name('dashboard');
+        Route::resource('categories', CategoryController::class)->except(['show']);
+        Route::resource('products', ProductController::class)->except(['show']);
+
+        Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
+        Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
+        Route::get('/hpp', HppCalculatorController::class)->name('hpp.index');
+    });
+
 });
 
-require __DIR__.'/settings.php';
+require __DIR__ . '/settings.php';

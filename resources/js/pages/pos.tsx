@@ -43,6 +43,7 @@ import {
     SheetTitle,
     SheetTrigger,
 } from '@/components/ui/sheet';
+import { login, logout as logoutRoute } from '@/routes';
 import { formatCurrency } from '@/lib/utils';
 import type {
     Category,
@@ -52,10 +53,12 @@ import type {
     SharedData,
     Variant,
 } from '@/types';
-import { useForm, usePage } from '@inertiajs/react';
+import { Link, router, useForm, usePage } from '@inertiajs/react';
 import {
     CreditCard,
     Download,
+    LogIn,
+    LogOut,
     Minus,
     Plus,
     Search,
@@ -113,6 +116,8 @@ const formatPercent = (value: number) =>
 
 const PosInterface = () => {
     const { props } = usePage<PosPageProps>();
+    const authUser = props.auth?.user ?? null;
+    const isAuthenticated = Boolean(authUser);
     const categories = useMemo(
         () => props.categories ?? [],
         [props.categories],
@@ -159,6 +164,16 @@ const PosInterface = () => {
     const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
     const [isReceiptOpen, setIsReceiptOpen] = useState(Boolean(recentOrder));
     const [receipt, setReceipt] = useState<PosReceipt | null>(recentOrder);
+
+    const handleLogout = () => {
+        router.post(
+            logoutRoute().url,
+            {},
+            {
+                preserveScroll: true,
+            },
+        );
+    };
 
     useEffect(() => {
         if (recentOrder) {
@@ -572,21 +587,47 @@ const PosInterface = () => {
                         <div>
                             <h1 className="text-2xl font-bold">Counter</h1>
                         </div>
-                        <div className="ml-auto w-full max-w-md">
-                            <div className="relative">
-                                <Search
-                                    className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 transform text-muted-foreground"
-                                    size={18}
-                                />
-                                <Input
-                                    type="text"
-                                    placeholder="Search menu or scan SKU"
-                                    className="pl-10"
-                                    value={searchQuery}
-                                    onChange={(event) =>
-                                        setSearchQuery(event.target.value)
-                                    }
-                                />
+                        <div className="ml-auto flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
+                            <div className="flex w-full sm:w-auto sm:justify-end">
+                                {isAuthenticated ? (
+                                    <Button
+                                        type="button"
+                                        variant="secondary"
+                                        className="w-full sm:w-auto"
+                                        onClick={handleLogout}
+                                    >
+                                        <LogOut size={16} />
+                                        Log out
+                                    </Button>
+                                ) : (
+                                    <Button
+                                        asChild
+                                        variant="outline"
+                                        className="w-full sm:w-auto"
+                                    >
+                                        <Link href={login()} prefetch>
+                                            <LogIn size={16} />
+                                            Log in
+                                        </Link>
+                                    </Button>
+                                )}
+                            </div>
+                            <div className="w-full sm:max-w-md">
+                                <div className="relative">
+                                    <Search
+                                        className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 transform text-muted-foreground"
+                                        size={18}
+                                    />
+                                    <Input
+                                        type="text"
+                                        placeholder="Search menu or scan SKU"
+                                        className="pl-10"
+                                        value={searchQuery}
+                                        onChange={(event) =>
+                                            setSearchQuery(event.target.value)
+                                        }
+                                    />
+                                </div>
                             </div>
                         </div>
                     </div>
